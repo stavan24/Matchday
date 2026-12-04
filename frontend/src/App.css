@@ -1,0 +1,316 @@
+/* ==========================================================================
+   MATCHDAY — SHARED BUTTONS & DASHBOARD STYLES
+   All colors consume centralized design tokens from index.css
+   ========================================================================== */
+
+/* =========================================
+   PRIMARY & SECONDARY BUTTONS
+   ========================================= */
+
+.find-btn {
+  background: var(--md-accent) !important;
+  color: var(--md-text-inverse) !important;
+  border: 1px solid var(--md-accent) !important;
+  white-space: nowrap !important;
+  box-shadow: var(--md-shadow-sm) !important;
+  transition: all 0.2s ease !important;
+}
+
+.find-btn:hover {
+  background: var(--md-accent-dark) !important;
+  color: var(--md-text-inverse) !important;
+  border-color: var(--md-accent-dark) !important;
+  transform: translateY(-1px);
+  box-shadow: var(--md-shadow-md) !important;
+}
+
+.create-btn {
+  background: var(--md-card) !important;
+  color: var(--md-text) !important;
+  border: 1px solid var(--md-border) !important;
+  white-space: nowrap !important;
+  box-shadow: var(--md-shadow-sm) !important;
+  transition: all 0.2s ease !important;
+}
+
+.create-btn:hover {
+  background: var(--md-surface) !important;
+  border-color: var(--md-accent) !important;
+  color: var(--md-accent-text) !important;
+  transform: translateY(-1px);
+  box-shadow: var(--md-shadow-md) !important;
+}
+
+/* =========================================
+   DASHBOARD
+   ========================================= */
+
+.dashboard {
+  padding: 12px 8px 60px;
+  max-width: 1320px;
+  margin: 0 auto;
+}
+
+.dashboard-heading-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.heading-text {
+  min-width: 0;
+}
+
+.heading-text h1 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--md-text);
+  letter-spacing: -0.5px;
+}
+
+.heading-text h3 {
+  margin: 10px 0 0;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--md-text-secondary);
+  line-height: 1.5;
+}
+
+.dashboard-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.dashboard-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap !important;
+  min-width: max-content;
+  padding: 10px 18px;
+  border-radius: 9px;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  .dashboard-heading-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .dashboard-actions {
+    margin-top: 16px;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+}
+
+/* =========================================
+   MATCH FINDER CARD ON DASHBOARD
+   ========================================= */
+
+.match-finder {
+  margin-top: 32px;
+  padding: 24px;
+  background: var(--md-card);
+  border: 1px solid var(--md-border);
+  border-radius: 14px;
+  box-shadow: var(--md-shadow-md);
+  box-sizing: border-box;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.match-finder-heading {
+  margin-bottom: 20px;
+}
+
+.match-finder-heading h2 {
+  margin: 0;
+  color: var(--md-text);
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.match-finder-heading p {
+  margin: 6px 0 0;
+  color: var(--md-text-secondary);
+  font-size: 14px;
+}
+
+/* FINDER FIELDS GRID */
+
+.match-finder-fields {
+  display: grid;
+  grid-template-columns:
+    1.15fr
+    1.15fr
+    1.15fr
+    1.15fr
+    0.85fr;
+  gap: 16px;
+  align-items: end;
+}
+
+.finder-field {
+  position: relative;
+  min-width: 0;
+}
+
+.finder-field label {
+  display: block;
+  margin: 0 0 8px 2px;
+  color: var(--md-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* FINDER SELECT */
+
+.finder-select {
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  background: var(--md-input-bg);
+  border: 1px solid var(--md-border);
+  border-radius: 9px;
+  color: var(--md-text);
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.finder-select:hover {
+  border-color: var(--md-accent);
+  background: var(--md-card);
+}
+
+.finder-icon {
+  width: 17px;
+  height: 17px;
+  color: var(--md-text-secondary);
+  flex-shrink: 0;
+}
+
+.finder-select span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.finder-chevron {
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  color: var(--md-text-secondary);
+  flex-shrink: 0;
+}
+
+/* FINDER DROPDOWN */
+
+.finder-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 100;
+  padding: 6px;
+  background: var(--md-card);
+  border: 1px solid var(--md-border);
+  border-radius: 9px;
+  box-shadow: var(--md-shadow-lg);
+}
+
+.finder-dropdown div {
+  padding: 9px 12px;
+  border-radius: 6px;
+  color: var(--md-text);
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.finder-dropdown div:hover {
+  background: var(--md-accent-tint);
+  color: var(--md-accent-text);
+  font-weight: 500;
+}
+
+/* FINDER SEARCH BUTTON — Refined Forest Green Primary CTA */
+
+.finder-search-btn {
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 20px;
+  border: 1px solid var(--md-accent);
+  border-radius: 9px;
+  background: var(--md-accent);
+  color: var(--md-text-inverse);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap !important;
+  cursor: pointer;
+  box-shadow: var(--md-shadow-sm);
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.finder-search-btn:hover {
+  background: var(--md-accent-dark);
+  border-color: var(--md-accent-dark);
+  transform: translateY(-1px);
+  box-shadow: var(--md-shadow-md);
+}
+
+.finder-search-btn:active {
+  transform: translateY(0);
+}
+
+.finder-search-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--md-focus-ring);
+}
+
+.finder-search-btn svg {
+  width: 16px;
+  height: 16px;
+  color: inherit;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+   ========================================= */
+
+@media (max-width: 1100px) {
+  .match-finder-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .finder-search-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 650px) {
+  .match-finder {
+    padding: 18px 14px;
+  }
+
+  .match-finder-fields {
+    grid-template-columns: 1fr;
+  }
+}
