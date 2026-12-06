@@ -1,0 +1,147 @@
+const isSameLocalDay = (a, b) =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate()
+
+export const formatKickoffDateLabel = (kickoffAt, fallbackDate = 'Date TBD') => {
+  if (!kickoffAt) return fallbackDate
+
+  const kickoffDate = new Date(kickoffAt)
+  if (Number.isNaN(kickoffDate.getTime())) return fallbackDate
+
+  const now = new Date()
+  const tomorrow = new Date(now)
+  tomorrow.setDate(tomorrow.getDate() + 1)
+
+  if (isSameLocalDay(kickoffDate, now)) return 'Today'
+  if (isSameLocalDay(kickoffDate, tomorrow)) return 'Tomorrow'
+
+  return kickoffDate.toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  })
+}
+
+export const formatKickoffTimeLabel = (kickoffAt, explicitTime = '') => {
+  if (explicitTime && String(explicitTime).trim()) {
+    return String(explicitTime).trim()
+  }
+
+  if (!kickoffAt) return 'Time TBD'
+
+  const kickoffDate = new Date(kickoffAt)
+  if (Number.isNaN(kickoffDate.getTime())) return 'Time TBD'
+
+  return kickoffDate.toLocaleTimeString('en-IN', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  })
+}
+
+export const normalizeOrganizer = (rawMatch) => {
+  const populated =
+    rawMatch?.organizerId && typeof rawMatch.organizerId === 'object'
+      ? rawMatch.organizerId
+      : null
+
+  const organizerId = populated
+    ? populated.id || populated._id || ''
+    : rawMatch?.organizerId || ''
+
+  const snapshot = rawMatch?.organizer || {}
+
+  return {
+    id: organizerId,
+    name: populated?.name || snapshot.name || 'Match Host',
+    tag: populated?.tag || '',
+    avatar: populated?.avatar || snapshot.avatar || '/avatar.svg',
+    rating: snapshot.rating ?? 5.0,
+    matchesHosted: populated?.matchesOrganized ?? snapshot.matchesHosted ?? 0,
+    role: snapshot.role || 'Host & Organizer',
+  }
+}
+
+export const normalizePlayers = (rawPlayers) => {
+  if (!Array.isArray(rawPlayers)) return []
+
+  return rawPlayers.map((player, idx) => {
+    const populatedUser =
+      player?.userId && typeof player.userId === 'object' ? player.userId : null
+
+    const userId = populatedUser
+      ? populatedUser.id || populatedUser._id || ''
+      : player?.userId || ''
+
+    return {
+      id: player?.id || player?._id || userId || `player_${idx}`,
+      userId,
+      name: populatedUser?.name || player?.name || 'Player',
+      tag: populatedUser?.tag || '',
+      avatar: populatedUser?.avatar || '/avatar.svg',
+      position: player?.position || populatedUser?.preferredPosition || 'Player',
+      number: player?.number ?? idx + 1,
+      joinedAt: player?.joinedAt || null,
+    }
+  })
+}
+
+export const normalizeMatch = (rawMatch) => {
+  if (!rawMatch || typeof rawMatch !== 'object') return null
+
+  const id = rawMatch.id || rawMatch._id || ''
+  const players = normalizePlayers(rawMatch.players)
+
+  const parsedCapacity = Number(rawMatch.totalCapacity)
+  const totalCapacity = Number.isFinite(parsedCapacity) && parsedCapacity > 0 ? parsedCapacity : 10
+
+  const parsedRegistered = Number(rawMatch.registeredPlayers)
+  const registeredPlayers = Number.isFinite(parsedRegistered)
+    ? Math.max(0, parsedRegistered)
+    : players.length
+
+  const parsedAvailable = Number(rawMatch.availableSlots)
+  const availableSlots = Number.isFinite(parsedAvailable)
+    ? Math.max(0, parsedAvailable)
+    : Math.max(0, totalCapacity - registeredPlayers)
+
+  return {
+    id,
+    title: rawMatch.title || 'Untitled Match',
+    venue: rawMatch.venue || 'Venue TBD',
+    address: rawMatch.address || '',
+    location: rawMatch.location || 'Thane',
+    kickoffAt: rawMatch.kickoffAt || null,
+    date: formatKickoffDateLabel(rawMatch.kickoffAt, rawMatch.date),
+    time: formatKickoffTimeLabel(rawMatch.kickoffAt, rawMatch.time),
+    duration: rawMatch.duration || '90 mins',
+    format: rawMatch.format || '5v5',
+    skill: rawMatch.skill || 'Intermediate',
+    description: rawMatch.description || '',
+    instructions: rawMatch.instructions || '',
+    rules: rawMatch.rules || '',
+    amenities: Array.isArray(rawMatch.amenities) ? rawMatch.amenities : [],
+    totalCapacity,
+    registeredPlayers,
+    availableSlots,
+    fee: rawMatch.fee || (rawMatch.priceValue === 0 ? 'Free' : `₹${rawMatch.priceValue ?? 0} / player`),
+    priceValue: Number.isFinite(Number(rawMatch.priceValue)) ? Number(rawMatch.priceValue) : 0,
+    organizerId:
+      rawMatch.organizerId && typeof rawMatch.organizerId === 'object'
+        ? rawMatch.organizerId.id || rawMatch.organizerId._id || ''
+        : rawMatch.organizerId || '',
+    organizer: normalizeOrganizer(rawMatch),
+    players,
+    status: rawMatch.status || 'upcoming',
+    // Auth-neutral flags until authentication is implemented
+    isJoined: false,
+    isOrganized: false,
+    isFromApi: true,
+  }
+}
+
+export const normalizeMatches = (rawMatches) => {
+  if (!Array.isArray(rawMatches)) return []
+  return rawMatches.map(normalizeMatch).filter(Boolean)
+}

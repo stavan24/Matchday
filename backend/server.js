@@ -4,6 +4,7 @@ const express = require('express')
 const cors = require('cors')
 const { connectDB } = require('./config/db')
 const healthRoutes = require('./routes/healthRoutes')
+const matchRoutes = require('./routes/matchRoutes')
 const notFound = require('./middleware/notFound')
 const errorHandler = require('./middleware/errorHandler')
 
@@ -69,6 +70,9 @@ app.get('/', (req, res) => {
 
 // Health Check API
 app.use('/api/health', healthRoutes)
+
+// Match Read APIs
+app.use('/api/matches', matchRoutes)
 
 // ============================================================================
 // ERROR HANDLING MIDDLEWARE

@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { MatchContext } from './matchContextInstance'
 import { MOCK_MATCHES } from '../data/mockMatches'
+import { getMatches, getMatchById } from '../services/api'
+import { normalizeMatches, normalizeMatch } from '../utils/matchMapper'
 
 const INITIAL_FILTER = {
   location: 'All',
@@ -51,8 +53,114 @@ const INITIAL_NOTIFICATIONS = [
   },
 ]
 
+const normalizeQueryParams = (params = {}) => {
+  const clean = {}
+  const keys = ['location', 'date', 'format', 'skill', 'status', 'q']
+  keys.forEach((key) => {
+    const val = params[key]
+    if (val === undefined || val === null) return
+    const str = String(val).trim()
+    if (!str || str === 'All') return
+    clean[key] = str
+  })
+  return clean
+}
+
 export const MatchProvider = ({ children }) => {
-  // Matches state with local storage persistence
+  // Real backend matches state (Phase 3 Mission 2: Read-Only integration)
+  const [apiMatches, setApiMatches] = useState([])
+  const [matchesLoading, setMatchesLoading] = useState(true)
+  const [matchesError, setMatchesError] = useState(null)
+
+  const isMountedRef = useRef(true)
+  const activeFetchControllerRef = useRef(null)
+  const inFlightQueryKeyRef = useRef(null)
+  const lastCompletedQueryKeyRef = useRef(null)
+  const lastParamsRef = useRef({})
+
+  const fetchMatches = useCallback(async (params = {}, options = {}) => {
+    const { force = false } = options
+    const cleanParams = normalizeQueryParams(params)
+    const queryKey = JSON.stringify(cleanParams)
+
+    if (
+      !force &&
+      (lastCompletedQueryKeyRef.current === queryKey ||
+        inFlightQueryKeyRef.current === queryKey)
+    ) {
+      return
+    }
+
+    if (activeFetchControllerRef.current) {
+      activeFetchControllerRef.current.abort()
+    }
+
+    const controller = new AbortController()
+    activeFetchControllerRef.current = controller
+    inFlightQueryKeyRef.current = queryKey
+    lastParamsRef.current = cleanParams
+
+    setMatchesLoading(true)
+    setMatchesError(null)
+
+    try {
+      const payload = await getMatches(cleanParams, { signal: controller.signal })
+      if (controller.signal.aborted || !isMountedRef.current) return
+
+      const normalized = normalizeMatches(payload?.data)
+      setApiMatches(normalized)
+      lastCompletedQueryKeyRef.current = queryKey
+      setMatchesError(null)
+      setMatchesLoading(false)
+    } catch (err) {
+      if (err.name === 'AbortError' || controller.signal.aborted || !isMountedRef.current) {
+        return
+      }
+      lastCompletedQueryKeyRef.current = null
+      setMatchesError(err.message || 'Unable to load matches from the server.')
+      setMatchesLoading(false)
+    } finally {
+      if (activeFetchControllerRef.current === controller) {
+        activeFetchControllerRef.current = null
+        inFlightQueryKeyRef.current = null
+      }
+    }
+  }, [])
+
+  const refreshMatches = useCallback(
+    (params) => {
+      return fetchMatches(params !== undefined ? params : lastParamsRef.current, {
+        force: true,
+      })
+    },
+    [fetchMatches]
+  )
+
+  const fetchMatchById = useCallback(async (id, options = {}) => {
+    const payload = await getMatchById(id, options)
+    return normalizeMatch(payload?.data)
+  }, [])
+
+  // Fetch initial matches when application initializes
+  useEffect(() => {
+    isMountedRef.current = true
+    const initTimer = setTimeout(() => {
+      fetchMatches({})
+    }, 0)
+
+    return () => {
+      clearTimeout(initTimer)
+      isMountedRef.current = false
+      if (activeFetchControllerRef.current) {
+        activeFetchControllerRef.current.abort()
+        activeFetchControllerRef.current = null
+      }
+      inFlightQueryKeyRef.current = null
+    }
+  }, [fetchMatches])
+
+  // Local mock match state retained for pages not yet migrated to backend APIs
+  // (CreateMatch, MyMatches, Calendar)
   const [matches, setMatches] = useState(() => {
     try {
       const saved = localStorage.getItem('matchday_matches')
@@ -323,6 +431,12 @@ export const MatchProvider = ({ children }) => {
   return (
     <MatchContext.Provider
       value={{
+        apiMatches,
+        matchesLoading,
+        matchesError,
+        fetchMatches,
+        refreshMatches,
+        fetchMatchById,
         matches,
         user,
         filter,

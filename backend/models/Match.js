@@ -2,18 +2,29 @@ const mongoose = require('mongoose')
 
 const playerSubSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: [true, 'Participant userId reference is required'],
+    },
     name: {
       type: String,
-      required: true,
+      required: [true, 'Participant name is required'],
       trim: true,
+      maxlength: [80, 'Participant name cannot exceed 80 characters'],
     },
     position: {
       type: String,
-      enum: ['Forward', 'Midfielder', 'Defender', 'Goalkeeper', 'Player'],
+      enum: {
+        values: ['Forward', 'Midfielder', 'Defender', 'Goalkeeper', 'Player'],
+        message: '{VALUE} is not a valid participant position',
+      },
       default: 'Player',
     },
     number: {
       type: Number,
+      min: [1, 'Jersey number must be at least 1'],
+      max: [99, 'Jersey number cannot exceed 99'],
       default: 10,
     },
     joinedAt: {
@@ -26,6 +37,7 @@ const playerSubSchema = new mongoose.Schema(
 
 const matchSchema = new mongoose.Schema(
   {
+    // Basic match information
     title: {
       type: String,
       required: [true, 'Match title is required'],
@@ -37,11 +49,13 @@ const matchSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Venue / Turf name is required'],
       trim: true,
+      maxlength: [150, 'Venue name cannot exceed 150 characters'],
     },
     address: {
       type: String,
       required: [true, 'Venue address is required'],
       trim: true,
+      maxlength: [250, 'Venue address cannot exceed 250 characters'],
     },
     location: {
       type: String,
@@ -51,20 +65,19 @@ const matchSchema = new mongoose.Schema(
         message: '{VALUE} is not a supported location',
       },
     },
-    date: {
-      type: String,
-      required: [true, 'Match date is required'],
-      trim: true,
+    kickoffAt: {
+      type: Date,
+      required: [true, 'Kickoff date and time is required'],
     },
     time: {
       type: String,
-      required: [true, 'Match time slot is required'],
       trim: true,
+      default: '',
     },
     duration: {
       type: String,
-      default: '90 mins',
       trim: true,
+      default: '90 mins',
     },
     format: {
       type: String,
@@ -83,22 +96,138 @@ const matchSchema = new mongoose.Schema(
       },
       default: 'Intermediate',
     },
+    description: {
+      type: String,
+      required: [true, 'Match description is required'],
+      trim: true,
+      maxlength: [1000, 'Description cannot exceed 1000 characters'],
+    },
+    instructions: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'Instructions cannot exceed 500 characters'],
+      default: '',
+    },
+    rules: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'Rules cannot exceed 500 characters'],
+      default: 'Astro turf shoes only. Arrive 15 minutes before kickoff.',
+    },
+    amenities: {
+      type: [String],
+      default: ['Bibs Provided', 'Match Ball', 'Drinking Water'],
+    },
+
+    // Organizer reference + display snapshot
+    organizerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: [true, 'Organizer userId reference is required'],
+      index: true,
+    },
+    organizer: {
+      name: {
+        type: String,
+        required: [true, 'Organizer display name is required'],
+        trim: true,
+      },
+      avatar: {
+        type: String,
+        trim: true,
+        default: '/avatar.svg',
+      },
+      rating: {
+        type: Number,
+        default: 5.0,
+        min: 1,
+        max: 5,
+      },
+      matchesHosted: {
+        type: Number,
+        default: 0,
+        min: 0,
+      },
+      role: {
+        type: String,
+        trim: true,
+        default: 'Host & Organizer',
+      },
+    },
+
+    // Participants
+    players: {
+      type: [playerSubSchema],
+      default: [],
+      validate: [
+        {
+          validator: function (arr) {
+            const seen = new Set()
+            for (const player of arr) {
+              if (!player.userId) continue
+              const idStr = String(player.userId)
+              if (seen.has(idStr)) return false
+              seen.add(idStr)
+            }
+            return true
+          },
+          message: 'Duplicate participant userId is not allowed in the same match',
+        },
+        {
+          validator: function (arr) {
+            return this.totalCapacity === undefined || arr.length <= this.totalCapacity
+          },
+          message: 'Participants list cannot exceed total capacity',
+        },
+      ],
+    },
+
+    // Capacity & pricing
     totalCapacity: {
       type: Number,
       required: [true, 'Total player capacity is required'],
       min: [4, 'Capacity must be at least 4 players'],
       max: [50, 'Capacity cannot exceed 50 players'],
       default: 10,
+      validate: {
+        validator: Number.isInteger,
+        message: 'Total capacity must be a whole number',
+      },
     },
     registeredPlayers: {
       type: Number,
       default: 0,
       min: [0, 'Registered players cannot be negative'],
+      validate: [
+        {
+          validator: Number.isInteger,
+          message: 'Registered players count must be a whole number',
+        },
+        {
+          validator: function (val) {
+            let cap = this.totalCapacity
+            if (cap === undefined && typeof this.getUpdate === 'function') {
+              const upd = this.getUpdate() || {}
+              cap = upd.totalCapacity ?? upd.$set?.totalCapacity
+            }
+            return cap === undefined || val <= cap
+          },
+          message: 'Registered players cannot exceed total capacity',
+        },
+      ],
     },
     availableSlots: {
       type: Number,
-      default: 10,
+      default: function () {
+        const cap = this.totalCapacity ?? 10
+        const reg = this.registeredPlayers ?? 0
+        return cap - reg
+      },
       min: [0, 'Available slots cannot be negative'],
+      validate: {
+        validator: Number.isInteger,
+        message: 'Available slots must be a whole number',
+      },
     },
     fee: {
       type: String,
@@ -110,81 +239,46 @@ const matchSchema = new mongoose.Schema(
       default: 250,
       min: [0, 'Fee cannot be negative'],
     },
-    organizer: {
-      name: {
-        type: String,
-        required: [true, 'Organizer name is required'],
-        default: 'Alex Morgan',
-      },
-      avatar: {
-        type: String,
-        default: '/avatar.svg',
-      },
-      rating: {
-        type: Number,
-        default: 5.0,
-        min: 1,
-        max: 5,
-      },
-      matchesHosted: {
-        type: Number,
-        default: 1,
-      },
-      role: {
-        type: String,
-        default: 'Host & Organizer',
-      },
-    },
-    players: [playerSubSchema],
-    description: {
-      type: String,
-      required: [true, 'Match description is required'],
-      trim: true,
-      maxlength: [1000, 'Description cannot exceed 1000 characters'],
-    },
-    rules: {
-      type: String,
-      default: 'Astro turf shoes only. Arrive 15 minutes before kickoff.',
-      trim: true,
-    },
-    amenities: {
-      type: [String],
-      default: ['Bibs Provided', 'Match Ball', 'Drinking Water'],
-    },
+
+    // Match lifecycle status
     status: {
       type: String,
-      enum: ['upcoming', 'ongoing', 'completed', 'cancelled', 'past'],
+      enum: {
+        values: ['upcoming', 'ongoing', 'completed', 'cancelled', 'past'],
+        message: '{VALUE} is not a valid match status',
+      },
       default: 'upcoming',
-    },
-    isOrganized: {
-      type: Boolean,
-      default: false,
-    },
-    isJoined: {
-      type: Boolean,
-      default: false,
+      index: true,
     },
   },
   {
     timestamps: true,
-    toJSON: { virtuals: true },
-    toObject: { virtuals: true },
+    toJSON: {
+      virtuals: true,
+      transform: (_doc, ret) => {
+        delete ret.__v
+        return ret
+      },
+    },
+    toObject: {
+      virtuals: true,
+    },
   }
 )
 
-// Auto-calculate availableSlots before saving
-matchSchema.pre('save', function (next) {
+// Keep availableSlots synchronized with totalCapacity and registeredPlayers on document saves
+matchSchema.pre('validate', function () {
   if (this.totalCapacity !== undefined && this.registeredPlayers !== undefined) {
-    this.availableSlots = Math.max(0, this.totalCapacity - this.registeredPlayers)
+    this.availableSlots = this.totalCapacity - this.registeredPlayers
   }
-  next()
 })
 
-// Index fields for fast filtering and searching
-matchSchema.index({ location: 1, date: 1, format: 1, skill: 1 })
+// Indexes for discovery, calendar, organizer, participant, and search queries
+matchSchema.index({ location: 1, kickoffAt: 1, format: 1, skill: 1 })
+matchSchema.index({ organizerId: 1, status: 1 })
+matchSchema.index({ 'players.userId': 1, status: 1 })
 matchSchema.index({ title: 'text', venue: 'text', description: 'text' })
 
 const Match = mongoose.model('Match', matchSchema)
 
 module.exports = Match
-

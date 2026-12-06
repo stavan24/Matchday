@@ -552,6 +552,90 @@
   flex-wrap: wrap;
 }
 
+/* Loading & Error States */
+.discovery-status-state {
+  text-align: center;
+  padding: 56px 20px;
+  background: var(--md-card);
+  border: 1px solid var(--md-border);
+  border-radius: 14px;
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.discovery-error-state {
+  border-color: var(--md-danger-border);
+}
+
+.modal-status-state {
+  text-align: center;
+  padding: 36px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.discovery-spinner {
+  width: 34px;
+  height: 34px;
+  border: 3px solid var(--md-border);
+  border-top-color: var(--md-accent);
+  border-radius: 50%;
+  margin-bottom: 14px;
+  animation: matchdaySpin 0.75s linear infinite;
+}
+
+@keyframes matchdaySpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.error-state-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--md-danger-bg);
+  border: 1px solid var(--md-danger-border);
+  color: var(--md-danger);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.error-state-icon-box svg {
+  width: 22px;
+  height: 22px;
+}
+
+.match-modal-address-text {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--md-text-secondary);
+}
+
+.match-modal-subnote {
+  margin: 0;
+  font-size: 13px;
+  color: var(--md-text-secondary);
+  line-height: 1.5;
+}
+
+.modal-readonly-note {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--md-text-secondary);
+  background: var(--md-card);
+  border: 1px solid var(--md-border);
+  padding: 8px 14px;
+  border-radius: 9px;
+}
+
 /* --------------------------------------------------------------------------
    MATCH DETAILS MODAL
    -------------------------------------------------------------------------- */

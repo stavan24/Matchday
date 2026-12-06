@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import CIcon from '@coreui/icons-react'
 import {
@@ -9,6 +9,8 @@ import {
   cilFootball,
   cilChart,
   cilFilter,
+  cilWarning,
+  cilReload,
 } from '@coreui/icons'
 import { useMatches } from '../context/useMatches'
 import MatchCard from '../components/matches/MatchCard'
@@ -22,7 +24,14 @@ const SKILLS = ['All', 'Beginner', 'Intermediate', 'Advanced']
 
 const FindMatches = () => {
   const [searchParams, setSearchParams] = useSearchParams()
-  const { matches, selectedMatch, setSelectedMatch, toggleJoinMatch } = useMatches()
+  const {
+    apiMatches,
+    matchesLoading,
+    matchesError,
+    fetchMatches,
+    refreshMatches,
+    fetchMatchById,
+  } = useMatches()
 
   // Read filter values directly from URL searchParams
   const locationFilter = searchParams.get('location') || 'All'
@@ -30,17 +39,70 @@ const FindMatches = () => {
   const formatFilter = searchParams.get('format') || 'All'
   const skillFilter = searchParams.get('skill') || 'All'
   const queryParam = searchParams.get('q') || ''
+  const matchIdParam = searchParams.get('matchId') || ''
 
-  // Controlled input for immediate typing feedback
-  const [searchInput, setSearchInput] = useState(queryParam)
+  // Modal detail state fetched via GET /api/matches/:id
+  const [selectedMatchId, setSelectedMatchId] = useState('')
+  const activeMatchId = selectedMatchId || matchIdParam
+  const [detailState, setDetailState] = useState({
+    id: '',
+    match: null,
+    loading: false,
+    error: null,
+  })
 
-  // Direct match link support via URL ?matchId=...
-  const matchIdParam = searchParams.get('matchId')
-  const activeModalMatch =
-    selectedMatch || (matchIdParam ? matches.find((m) => m.id === matchIdParam) : null)
+  // Fetch filtered matches from backend when filters or search query change
+  useEffect(() => {
+    const params = {
+      location: locationFilter,
+      date: dateFilter,
+      format: formatFilter,
+      skill: skillFilter,
+      q: queryParam,
+    }
+
+    const delay = queryParam.trim() ? 250 : 0
+    const timerId = setTimeout(() => {
+      fetchMatches(params)
+    }, delay)
+
+    return () => clearTimeout(timerId)
+  }, [locationFilter, dateFilter, formatFilter, skillFilter, queryParam, fetchMatches])
+
+  const loadMatchDetail = useCallback(
+    (id, signal) => {
+      if (!id) return
+      Promise.resolve()
+        .then(() => {
+          if (signal?.aborted) return null
+          setDetailState({ id, match: null, loading: true, error: null })
+          return fetchMatchById(id, { signal })
+        })
+        .then((loadedMatch) => {
+          if (!loadedMatch || signal?.aborted) return
+          setDetailState({ id, match: loadedMatch, loading: false, error: null })
+        })
+        .catch((err) => {
+          if (err.name === 'AbortError' || signal?.aborted) return
+          setDetailState({
+            id,
+            match: null,
+            loading: false,
+            error: err.message || 'Unable to load match details.',
+          })
+        })
+    },
+    [fetchMatchById]
+  )
+
+  useEffect(() => {
+    if (!activeMatchId) return undefined
+    const controller = new AbortController()
+    loadMatchDetail(activeMatchId, controller.signal)
+    return () => controller.abort()
+  }, [activeMatchId, loadMatchDetail])
 
   const handleSearchChange = (value) => {
-    setSearchInput(value)
     const newParams = new URLSearchParams(searchParams)
     if (value.trim()) {
       newParams.set('q', value)
@@ -61,65 +123,45 @@ const FindMatches = () => {
   }
 
   const handleClearFilters = () => {
-    setSearchInput('')
-    setSearchParams({}, { replace: true })
+    const newParams = new URLSearchParams()
+    if (matchIdParam) newParams.set('matchId', matchIdParam)
+    setSearchParams(newParams, { replace: true })
   }
 
-  // Combined filtering logic
-  const filteredMatches = useMemo(() => {
-    const q = (searchParams.get('q') || searchInput || '').toLowerCase().trim()
-
-    return matches.filter((match) => {
-      // Location
-      if (locationFilter !== 'All' && match.location !== locationFilter) {
-        return false
-      }
-
-      // Date
-      if (dateFilter !== 'All' && match.date !== dateFilter) {
-        return false
-      }
-
-      // Format
-      if (formatFilter !== 'All' && match.format !== formatFilter) {
-        return false
-      }
-
-      // Skill
-      if (skillFilter !== 'All' && match.skill !== skillFilter) {
-        return false
-      }
-
-      // Search Query
-      if (q) {
-        const titleMatch = match.title.toLowerCase().includes(q)
-        const venueMatch = match.venue.toLowerCase().includes(q)
-        const locationMatch = match.location.toLowerCase().includes(q)
-        const formatMatch = match.format.toLowerCase().includes(q)
-        if (!titleMatch && !venueMatch && !locationMatch && !formatMatch) {
-          return false
-        }
-      }
-
-      return true
+  const handleRetryList = () => {
+    refreshMatches({
+      location: locationFilter,
+      date: dateFilter,
+      format: formatFilter,
+      skill: skillFilter,
+      q: queryParam,
     })
-  }, [matches, locationFilter, dateFilter, formatFilter, skillFilter, searchParams, searchInput])
+  }
 
-  const hasActiveFilters =
-    locationFilter !== 'All' ||
-    dateFilter !== 'All' ||
-    formatFilter !== 'All' ||
-    skillFilter !== 'All' ||
-    searchInput.trim() !== ''
+  const handleSelectMatch = (match) => {
+    if (!match?.id) return
+    setSelectedMatchId(match.id)
+  }
 
   const handleCloseModal = () => {
-    setSelectedMatch(null)
+    setSelectedMatchId('')
+    setDetailState({ id: '', match: null, loading: false, error: null })
     if (matchIdParam) {
       const newParams = new URLSearchParams(searchParams)
       newParams.delete('matchId')
       setSearchParams(newParams, { replace: true })
     }
   }
+
+  const hasActiveFilters =
+    locationFilter !== 'All' ||
+    dateFilter !== 'All' ||
+    formatFilter !== 'All' ||
+    skillFilter !== 'All' ||
+    queryParam.trim() !== ''
+
+  const modalVisible = Boolean(activeMatchId)
+  const isCurrentDetail = detailState.id === activeMatchId
 
   return (
     <div className="find-matches-page">
@@ -128,10 +170,9 @@ const FindMatches = () => {
         <div>
           <h1 className="discovery-title">Discover Matches</h1>
           <p className="discovery-subtitle">
-            Find and join casual friendly football matches in Thane, Mumbai & Navi Mumbai.
+            Find and join casual friendly football matches in Thane, Mumbai &amp; Navi Mumbai.
           </p>
         </div>
-
       </div>
 
       {/* FILTER BAR CONTAINER */}
@@ -144,10 +185,10 @@ const FindMatches = () => {
               type="text"
               className="search-field-input"
               placeholder="Search by match title, venue name, or turf area..."
-              value={searchInput}
+              value={queryParam}
               onChange={(e) => handleSearchChange(e.target.value)}
             />
-            {searchInput && (
+            {queryParam && (
               <button
                 type="button"
                 className="search-clear-btn"
@@ -311,9 +352,9 @@ const FindMatches = () => {
               </span>
             )}
 
-            {searchInput.trim() && (
+            {queryParam.trim() && (
               <span className="active-chip">
-                Query: &ldquo;{searchInput}&rdquo;
+                Query: &ldquo;{queryParam}&rdquo;
                 <button
                   type="button"
                   onClick={() => handleSearchChange('')}
@@ -338,20 +379,60 @@ const FindMatches = () => {
       {/* RESULTS COUNT & META */}
       <div className="discovery-results-meta">
         <span className="results-count-text">
-          Showing <strong>{filteredMatches.length}</strong> available match
-          {filteredMatches.length === 1 ? '' : 'es'}
+          {matchesLoading ? (
+            'Loading matches from server...'
+          ) : (
+            <>
+              Showing <strong>{apiMatches.length}</strong> match
+              {apiMatches.length === 1 ? '' : 'es'}
+            </>
+          )}
         </span>
       </div>
 
-      {/* MATCH CARDS GRID OR EMPTY STATE */}
-      {filteredMatches.length > 0 ? (
+      {/* LOADING, ERROR, MATCH CARDS GRID, OR EMPTY STATE */}
+      {matchesLoading ? (
+        <div className="discovery-status-state" role="status" aria-live="polite">
+          <div className="discovery-spinner" aria-hidden="true" />
+          <h3 className="empty-state-title">Loading Matches</h3>
+          <p className="empty-state-description">
+            Fetching upcoming football matches from MatchDay database...
+          </p>
+        </div>
+      ) : matchesError ? (
+        <div className="discovery-status-state discovery-error-state" role="alert">
+          <div className="error-state-icon-box">
+            <CIcon icon={cilWarning} />
+          </div>
+          <h3 className="empty-state-title">Could Not Load Matches</h3>
+          <p className="empty-state-description">{matchesError}</p>
+          <div className="empty-state-actions">
+            <button
+              type="button"
+              className="dashboard-btn find-btn"
+              onClick={handleRetryList}
+            >
+              <CIcon icon={cilReload} className="me-1 inline-block" style={{ width: '14px', height: '14px' }} />
+              Retry
+            </button>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="dashboard-btn create-btn"
+                onClick={handleClearFilters}
+              >
+                Reset Filters
+              </button>
+            )}
+          </div>
+        </div>
+      ) : apiMatches.length > 0 ? (
         <div className="matches-grid">
-          {filteredMatches.map((match) => (
+          {apiMatches.map((match) => (
             <MatchCard
               key={match.id}
               match={match}
-              onSelect={(m) => setSelectedMatch(m)}
-              onToggleJoin={toggleJoinMatch}
+              onSelect={handleSelectMatch}
             />
           ))}
         </div>
@@ -364,13 +445,15 @@ const FindMatches = () => {
             your filters or search terms.
           </p>
           <div className="empty-state-actions">
-            <button
-              type="button"
-              className="dashboard-btn find-btn"
-              onClick={handleClearFilters}
-            >
-              Reset All Filters
-            </button>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="dashboard-btn find-btn"
+                onClick={handleClearFilters}
+              >
+                Reset All Filters
+              </button>
+            )}
             <Link to="/create-match" className="dashboard-btn create-btn">
               + Host a Match Instead
             </Link>
@@ -378,12 +461,15 @@ const FindMatches = () => {
         </div>
       )}
 
-      {/* MATCH DETAILS MODAL */}
-      {activeModalMatch && (
+      {/* MATCH DETAILS MODAL (GET /api/matches/:id) */}
+      {modalVisible && (
         <MatchDetailsModal
-          match={activeModalMatch}
+          match={isCurrentDetail ? detailState.match : null}
+          loading={isCurrentDetail ? detailState.loading : true}
+          error={isCurrentDetail ? detailState.error : null}
+          onRetry={() => loadMatchDetail(activeMatchId)}
           onClose={handleCloseModal}
-          onToggleJoin={toggleJoinMatch}
+          readOnly
         />
       )}
     </div>
