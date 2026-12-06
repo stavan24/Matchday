@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import CIcon from '@coreui/icons-react'
 import {
   cilX,
@@ -22,6 +23,8 @@ const MatchDetailsModal = ({
   onToggleJoin,
   onCancelMatch,
   readOnly = false,
+  actionLoading = false,
+  actionError = null,
 }) => {
   // Close on Escape key
   useEffect(() => {
@@ -36,6 +39,10 @@ const MatchDetailsModal = ({
 
   const isFull = match ? match.availableSlots <= 0 : false
   const isJoined = match ? !!match.isJoined : false
+  const isClosed = match
+    ? match.status !== 'upcoming' ||
+      (match.kickoffAt ? new Date(match.kickoffAt) <= new Date() : false)
+    : false
   const capacityPct = match
     ? Math.min(100, Math.round((match.registeredPlayers / match.totalCapacity) * 100))
     : 0
@@ -263,16 +270,37 @@ const MatchDetailsModal = ({
         </div>
 
         {/* MODAL FOOTER */}
+        {actionError && (
+          <div className="modal-action-error" role="alert">
+            <CIcon icon={cilWarning} style={{ width: '15px', height: '15px', flexShrink: 0 }} />
+            <span>{actionError}</span>
+          </div>
+        )}
+
         <div className="match-modal-footer">
-          <button type="button" className="btn-modal-cancel" onClick={onClose}>
+          <button
+            type="button"
+            className="btn-modal-cancel"
+            onClick={onClose}
+            disabled={actionLoading}
+          >
             Close
           </button>
 
           {!loading && !error && match && (
-            readOnly ? (
-              <span className="modal-readonly-note">
-                Sign in required to join or manage matches
-              </span>
+            isClosed ? (
+              <button type="button" className="btn-modal-full" disabled>
+                Match Ended
+              </button>
+            ) : readOnly ? (
+              <Link
+                to="/login"
+                className="btn-modal-join"
+                style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
+                onClick={onClose}
+              >
+                Sign in to Join
+              </Link>
             ) : match.isOrganized ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span className="host-indicator-pill">★ You are hosting this match</span>
@@ -295,10 +323,11 @@ const MatchDetailsModal = ({
               <button
                 type="button"
                 className="btn-modal-joined"
-                onClick={() => onToggleJoin(match.id)}
+                disabled={actionLoading}
+                onClick={() => onToggleJoin && onToggleJoin(match.id)}
               >
                 <CIcon icon={cilCheck} className="joined-check-icon" />
-                Joined (Click to Leave)
+                {actionLoading ? 'Leaving...' : 'Joined (Click to Leave)'}
               </button>
             ) : isFull ? (
               <button type="button" className="btn-modal-full" disabled>
@@ -308,9 +337,10 @@ const MatchDetailsModal = ({
               <button
                 type="button"
                 className="btn-modal-join"
-                onClick={() => onToggleJoin(match.id)}
+                disabled={actionLoading}
+                onClick={() => onToggleJoin && onToggleJoin(match.id)}
               >
-                Join Match ({match.fee})
+                {actionLoading ? 'Joining...' : `Join Match (${match.fee})`}
               </button>
             )
           )}

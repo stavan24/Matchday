@@ -12,6 +12,15 @@ const PUBLIC_USER_FIELDS = 'name tag avatar city preferredPosition skillLevel ma
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+const normalizeMatchResponse = (matchDoc, now = new Date()) => {
+  if (!matchDoc) return matchDoc
+  const obj = typeof matchDoc.toObject === 'function' ? matchDoc.toObject() : { ...matchDoc }
+  if (obj.status === 'upcoming' && obj.kickoffAt && new Date(obj.kickoffAt) <= now) {
+    obj.status = 'past'
+  }
+  return obj
+}
+
 const buildKickoffRange = (dateFilter) => {
   const normalized = String(dateFilter).trim()
   const now = new Date()
@@ -85,7 +94,9 @@ const getAllMatches = async (req, res, next) => {
 
     const { location, date, format, skill, status, q, search } = req.query
     const query = {}
+    const andConditions = []
     const validationErrors = []
+    const now = new Date()
 
     if (location && location !== 'All') {
       if (!VALID_LOCATIONS.includes(location)) {
@@ -114,8 +125,14 @@ const getAllMatches = async (req, res, next) => {
     if (status && status !== 'All') {
       if (!VALID_STATUSES.includes(status)) {
         validationErrors.push(`Invalid status "${status}". Allowed: ${VALID_STATUSES.join(', ')}`)
+      } else if (status === 'upcoming') {
+        andConditions.push({ status: 'upcoming', kickoffAt: { $gt: now } })
+      } else if (status === 'past') {
+        andConditions.push({
+          $or: [{ status: 'past' }, { status: 'upcoming', kickoffAt: { $lte: now } }],
+        })
       } else {
-        query.status = status
+        andConditions.push({ status })
       }
     }
 
@@ -126,7 +143,7 @@ const getAllMatches = async (req, res, next) => {
           `Invalid date filter "${date}". Use Today, Tomorrow, This Weekend, All, or YYYY-MM-DD.`
         )
       } else {
-        query.kickoffAt = range
+        andConditions.push({ kickoffAt: range })
       }
     }
 
@@ -141,23 +158,32 @@ const getAllMatches = async (req, res, next) => {
     const searchText = (q || search || '').trim()
     if (searchText) {
       const pattern = new RegExp(escapeRegex(searchText), 'i')
-      query.$or = [
-        { title: pattern },
-        { venue: pattern },
-        { address: pattern },
-        { location: pattern },
-      ]
+      andConditions.push({
+        $or: [
+          { title: pattern },
+          { venue: pattern },
+          { address: pattern },
+          { location: pattern },
+        ],
+      })
+    }
+
+    if (andConditions.length > 0) {
+      query.$and = andConditions
     }
 
     const matches = await Match.find(query)
       .populate('organizerId', PUBLIC_USER_FIELDS)
       .populate('players.userId', PUBLIC_USER_FIELDS)
       .sort({ kickoffAt: 1 })
+      .lean()
+
+    const normalizedMatches = matches.map((match) => normalizeMatchResponse(match, now))
 
     return res.status(200).json({
       success: true,
-      count: matches.length,
-      data: matches,
+      count: normalizedMatches.length,
+      data: normalizedMatches,
     })
   } catch (err) {
     return next(err)
@@ -202,7 +228,7 @@ const getMatchById = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      data: match,
+      data: normalizeMatchResponse(match),
     })
   } catch (err) {
     return next(err)
@@ -392,8 +418,405 @@ const createMatch = async (req, res, next) => {
   }
 }
 
+const POSITION_MAP = {
+  forward: 'Forward',
+  fwd: 'Forward',
+  striker: 'Forward',
+  st: 'Forward',
+  winger: 'Forward',
+  midfielder: 'Midfielder',
+  mid: 'Midfielder',
+  cm: 'Midfielder',
+  cam: 'Midfielder',
+  cdm: 'Midfielder',
+  defender: 'Defender',
+  def: 'Defender',
+  cb: 'Defender',
+  lb: 'Defender',
+  rb: 'Defender',
+  goalkeeper: 'Goalkeeper',
+  gk: 'Goalkeeper',
+  keeper: 'Goalkeeper',
+  player: 'Player',
+}
+
+const resolvePlayerPosition = (preferredPosition) => {
+  if (!preferredPosition || typeof preferredPosition !== 'string') return 'Player'
+  return POSITION_MAP[preferredPosition.trim().toLowerCase()] || 'Player'
+}
+
+const POSITION_PREFERRED_NUMBERS = {
+  Goalkeeper: [1, 13, 23, 30, 99],
+  Defender: [4, 5, 2, 3, 6, 12, 15, 22, 24],
+  Midfielder: [8, 10, 6, 14, 16, 18, 20, 21],
+  Forward: [9, 11, 7, 17, 19, 27, 29],
+  Player: [10, 7, 8, 9, 11, 4, 5, 1, 2, 3],
+}
+
+const pickAvailableJerseyNumber = (players = [], resolvedPosition = 'Player') => {
+  const used = new Set(
+    (Array.isArray(players) ? players : [])
+      .map((player) => Number(player?.number))
+      .filter((num) => Number.isInteger(num) && num >= 1 && num <= 99)
+  )
+
+  const preferred =
+    POSITION_PREFERRED_NUMBERS[resolvedPosition] || POSITION_PREFERRED_NUMBERS.Player
+  for (const candidate of preferred) {
+    if (!used.has(candidate)) return candidate
+  }
+
+  for (let num = 1; num <= 99; num += 1) {
+    if (!used.has(num)) return num
+  }
+
+  return 10
+}
+
+const loadPopulatedMatch = async (id, now = new Date()) => {
+  const match = await Match.findById(id)
+    .populate('organizerId', PUBLIC_USER_FIELDS)
+    .populate('players.userId', PUBLIC_USER_FIELDS)
+    .lean()
+  return normalizeMatchResponse(match, now)
+}
+
+const sendParticipationFailure = (res, result) => {
+  return res.status(result.status).json({
+    success: false,
+    error: result.error,
+    message: result.message,
+  })
+}
+
+const ensureMatchAccessRequest = (req, res) => {
+  if (mongoose.connection.readyState !== 1) {
+    res.status(503).json({
+      success: false,
+      error: 'DatabaseUnavailable',
+      message: 'Database connection is not active.',
+    })
+    return false
+  }
+
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    res.status(400).json({
+      success: false,
+      error: 'ValidationError',
+      message: 'Invalid match ID format.',
+    })
+    return false
+  }
+
+  return true
+}
+
+/**
+ * GET /api/matches/my
+ * Retrieve all matches organized or joined by the authenticated user.
+ */
+const getMyMatches = async (req, res, next) => {
+  try {
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        error: 'DatabaseUnavailable',
+        message: 'Database connection is not active.',
+      })
+    }
+
+    const now = new Date()
+    const matches = await Match.find({
+      $or: [{ organizerId: req.user._id }, { 'players.userId': req.user._id }],
+    })
+      .populate('organizerId', PUBLIC_USER_FIELDS)
+      .populate('players.userId', PUBLIC_USER_FIELDS)
+      .sort({ kickoffAt: 1 })
+      .lean()
+
+    const normalizedMatches = matches.map((match) => normalizeMatchResponse(match, now))
+
+    return res.status(200).json({
+      success: true,
+      count: normalizedMatches.length,
+      data: normalizedMatches,
+    })
+  } catch (err) {
+    return next(err)
+  }
+}
+
+/**
+ * POST /api/matches/:id/join
+ * Atomically register the authenticated user into an upcoming match and update matchesPlayed inside a transaction.
+ */
+const joinMatch = async (req, res, next) => {
+  let session = null
+  try {
+    if (!ensureMatchAccessRequest(req, res)) return
+
+    const { id } = req.params
+    const now = new Date()
+    let txResult = null
+
+    session = await mongoose.startSession()
+    await session.withTransaction(async () => {
+      txResult = null
+
+      const existing = await Match.findById(id)
+        .select('status kickoffAt organizerId players.userId players.number registeredPlayers totalCapacity availableSlots')
+        .session(session)
+        .lean()
+
+      if (!existing) {
+        txResult = { ok: false, status: 404, error: 'NotFound', message: 'Match not found.' }
+        return
+      }
+
+      if (String(existing.organizerId) === String(req.user._id)) {
+        txResult = {
+          ok: false,
+          status: 400,
+          error: 'ValidationError',
+          message: 'Match organizers cannot join their own match as a participant.',
+        }
+        return
+      }
+
+      const alreadyJoined =
+        Array.isArray(existing.players) &&
+        existing.players.some((player) => String(player.userId) === String(req.user._id))
+      if (alreadyJoined) {
+        txResult = {
+          ok: false,
+          status: 409,
+          error: 'Conflict',
+          message: 'You have already joined this match.',
+        }
+        return
+      }
+
+      if (existing.status !== 'upcoming') {
+        txResult = {
+          ok: false,
+          status: 400,
+          error: 'ValidationError',
+          message: 'Only upcoming matches can be joined.',
+        }
+        return
+      }
+
+      if (!existing.kickoffAt || new Date(existing.kickoffAt) <= now) {
+        txResult = {
+          ok: false,
+          status: 400,
+          error: 'ValidationError',
+          message: 'Cannot join a match that has already started or passed.',
+        }
+        return
+      }
+
+      if (existing.availableSlots <= 0 || existing.registeredPlayers >= existing.totalCapacity) {
+        txResult = {
+          ok: false,
+          status: 400,
+          error: 'ValidationError',
+          message: 'This match is already full.',
+        }
+        return
+      }
+
+      const resolvedPosition = resolvePlayerPosition(req.user.preferredPosition)
+      const jerseyNumber = pickAvailableJerseyNumber(existing.players, resolvedPosition)
+
+      const updatedMatch = await Match.findOneAndUpdate(
+        {
+          _id: id,
+          status: 'upcoming',
+          kickoffAt: { $gt: now },
+          organizerId: { $ne: req.user._id },
+          'players.userId': { $ne: req.user._id },
+          availableSlots: { $gt: 0 },
+          $expr: { $lt: ['$registeredPlayers', '$totalCapacity'] },
+        },
+        {
+          $push: {
+            players: {
+              userId: req.user._id,
+              name: req.user.name,
+              position: resolvedPosition,
+              number: jerseyNumber,
+              joinedAt: now,
+            },
+          },
+          $inc: {
+            registeredPlayers: 1,
+            availableSlots: -1,
+          },
+        },
+        { new: true, runValidators: true, session }
+      )
+
+      if (!updatedMatch) {
+        txResult = {
+          ok: false,
+          status: 400,
+          error: 'ValidationError',
+          message: 'Unable to join this match.',
+        }
+        return
+      }
+
+      const updatedUser = await User.findByIdAndUpdate(
+        req.user._id,
+        { $inc: { matchesPlayed: 1 } },
+        { new: true, session }
+      )
+
+      if (!updatedUser) {
+        const missingUserError = new Error('Authenticated user account no longer exists.')
+        missingUserError.statusCode = 401
+        throw missingUserError
+      }
+
+      txResult = { ok: true }
+    })
+
+    if (!txResult || !txResult.ok) {
+      return sendParticipationFailure(
+        res,
+        txResult || { status: 500, error: 'ServerError', message: 'Unable to join this match.' }
+      )
+    }
+
+    const populatedMatch = await loadPopulatedMatch(id, now)
+    return res.status(200).json({
+      success: true,
+      message: 'Successfully joined the match.',
+      data: populatedMatch,
+    })
+  } catch (err) {
+    return next(err)
+  } finally {
+    if (session) {
+      await session.endSession()
+    }
+  }
+}
+
+/**
+ * POST /api/matches/:id/leave
+ * Atomically unregister the authenticated user from an upcoming match and update matchesPlayed inside a transaction.
+ */
+const leaveMatch = async (req, res, next) => {
+  let session = null
+  try {
+    if (!ensureMatchAccessRequest(req, res)) return
+
+    const { id } = req.params
+    const now = new Date()
+    let txResult = null
+
+    session = await mongoose.startSession()
+    await session.withTransaction(async () => {
+      txResult = null
+
+      const updatedMatch = await Match.findOneAndUpdate(
+        {
+          _id: id,
+          status: 'upcoming',
+          kickoffAt: { $gt: now },
+          'players.userId': req.user._id,
+          registeredPlayers: { $gt: 0 },
+        },
+        {
+          $pull: {
+            players: { userId: req.user._id },
+          },
+          $inc: {
+            registeredPlayers: -1,
+            availableSlots: 1,
+          },
+        },
+        { new: true, session }
+      )
+
+      if (!updatedMatch) {
+        const existing = await Match.findById(id)
+          .select('status kickoffAt')
+          .session(session)
+          .lean()
+
+        if (!existing) {
+          txResult = { ok: false, status: 404, error: 'NotFound', message: 'Match not found.' }
+          return
+        }
+
+        if (existing.status !== 'upcoming') {
+          txResult = {
+            ok: false,
+            status: 400,
+            error: 'ValidationError',
+            message: 'Only upcoming matches can be left.',
+          }
+          return
+        }
+
+        if (!existing.kickoffAt || new Date(existing.kickoffAt) <= now) {
+          txResult = {
+            ok: false,
+            status: 400,
+            error: 'ValidationError',
+            message: 'Cannot leave a match that has already started or passed.',
+          }
+          return
+        }
+
+        txResult = {
+          ok: false,
+          status: 400,
+          error: 'ValidationError',
+          message: 'You are not registered for this match.',
+        }
+        return
+      }
+
+      await User.findOneAndUpdate(
+        { _id: req.user._id, matchesPlayed: { $gt: 0 } },
+        { $inc: { matchesPlayed: -1 } },
+        { new: true, session }
+      )
+
+      txResult = { ok: true }
+    })
+
+    if (!txResult || !txResult.ok) {
+      return sendParticipationFailure(
+        res,
+        txResult || { status: 500, error: 'ServerError', message: 'Unable to leave this match.' }
+      )
+    }
+
+    const populatedMatch = await loadPopulatedMatch(id, now)
+    return res.status(200).json({
+      success: true,
+      message: 'Successfully left the match.',
+      data: populatedMatch,
+    })
+  } catch (err) {
+    return next(err)
+  } finally {
+    if (session) {
+      await session.endSession()
+    }
+  }
+}
+
 module.exports = {
   getAllMatches,
+  getMyMatches,
   getMatchById,
   createMatch,
+  joinMatch,
+  leaveMatch,
 }

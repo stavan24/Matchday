@@ -13,6 +13,7 @@ import {
   cilReload,
 } from '@coreui/icons'
 import { useMatches } from '../context/useMatches'
+import { useAuth } from '../context/useAuth'
 import MatchCard from '../components/matches/MatchCard'
 import MatchDetailsModal from '../components/matches/MatchDetailsModal'
 import '../components/matches/matches.css'
@@ -24,6 +25,7 @@ const SKILLS = ['All', 'Beginner', 'Intermediate', 'Advanced']
 
 const FindMatches = () => {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { isAuthenticated } = useAuth()
   const {
     apiMatches,
     matchesLoading,
@@ -31,7 +33,12 @@ const FindMatches = () => {
     fetchMatches,
     refreshMatches,
     fetchMatchById,
+    joinMatch,
+    leaveMatch,
+    matchActionLoading,
   } = useMatches()
+
+  const [actionError, setActionError] = useState(null)
 
   // Read filter values directly from URL searchParams
   const locationFilter = searchParams.get('location') || 'All'
@@ -140,16 +147,41 @@ const FindMatches = () => {
 
   const handleSelectMatch = (match) => {
     if (!match?.id) return
+    setActionError(null)
     setSelectedMatchId(match.id)
   }
 
   const handleCloseModal = () => {
+    setActionError(null)
     setSelectedMatchId('')
     setDetailState({ id: '', match: null, loading: false, error: null })
     if (matchIdParam) {
       const newParams = new URLSearchParams(searchParams)
       newParams.delete('matchId')
       setSearchParams(newParams, { replace: true })
+    }
+  }
+
+  const handleToggleJoin = async (matchId) => {
+    if (!isAuthenticated || !matchId) return
+    setActionError(null)
+
+    const targetMatch =
+      (detailState.id === matchId && detailState.match) ||
+      apiMatches.find((m) => m.id === matchId)
+
+    try {
+      const updatedMatch = targetMatch?.isJoined
+        ? await leaveMatch(matchId)
+        : await joinMatch(matchId)
+
+      if (updatedMatch) {
+        setDetailState((prev) =>
+          prev.id === matchId ? { ...prev, match: updatedMatch, error: null } : prev
+        )
+      }
+    } catch (err) {
+      setActionError(err.message || 'Unable to update match registration.')
     }
   }
 
@@ -469,7 +501,10 @@ const FindMatches = () => {
           error={isCurrentDetail ? detailState.error : null}
           onRetry={() => loadMatchDetail(activeMatchId)}
           onClose={handleCloseModal}
-          readOnly
+          onToggleJoin={handleToggleJoin}
+          readOnly={!isAuthenticated}
+          actionLoading={matchActionLoading}
+          actionError={actionError}
         />
       )}
     </div>

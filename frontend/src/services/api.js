@@ -144,4 +144,25 @@ export const createMatchRequest = (matchPayload, options = {}) => {
   })
 }
 
+export const getMyMatchesRequest = (options = {}) => {
+  return requestJson('/api/matches/my', {
+    ...options,
+    auth: true,
+  })
+}
+
+export const joinMatchRequest = (matchId, options = {}) => {
+  return postJson(`/api/matches/${encodeURIComponent(matchId)}/join`, {}, {
+    ...options,
+    auth: true,
+  })
+}
+
+export const leaveMatchRequest = (matchId, options = {}) => {
+  return postJson(`/api/matches/${encodeURIComponent(matchId)}/leave`, {}, {
+    ...options,
+    auth: true,
+  })
+}
+
 export { API_BASE_URL, AUTH_TOKEN_KEY }

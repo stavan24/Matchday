@@ -87,7 +87,7 @@ export const normalizePlayers = (rawPlayers) => {
   })
 }
 
-export const normalizeMatch = (rawMatch) => {
+export const normalizeMatch = (rawMatch, currentUserId = '') => {
   if (!rawMatch || typeof rawMatch !== 'object') return null
 
   const id = rawMatch.id || rawMatch._id || ''
@@ -105,6 +105,29 @@ export const normalizeMatch = (rawMatch) => {
   const availableSlots = Number.isFinite(parsedAvailable)
     ? Math.max(0, parsedAvailable)
     : Math.max(0, totalCapacity - registeredPlayers)
+
+  const normalizedOrganizerId =
+    rawMatch.organizerId && typeof rawMatch.organizerId === 'object'
+      ? rawMatch.organizerId.id || rawMatch.organizerId._id || ''
+      : rawMatch.organizerId || ''
+
+  const normalizedCurrentUserId = currentUserId ? String(currentUserId) : ''
+  const isOrganized = Boolean(
+    normalizedCurrentUserId &&
+      normalizedOrganizerId &&
+      String(normalizedOrganizerId) === normalizedCurrentUserId
+  )
+  const isJoined = Boolean(
+    normalizedCurrentUserId &&
+      players.some((player) => player.userId && String(player.userId) === normalizedCurrentUserId)
+  )
+
+  const rawStatus = rawMatch.status || 'upcoming'
+  const isExpiredUpcoming =
+    rawStatus === 'upcoming' &&
+    rawMatch.kickoffAt &&
+    new Date(rawMatch.kickoffAt) <= new Date()
+  const effectiveStatus = isExpiredUpcoming ? 'past' : rawStatus
 
   return {
     id,
@@ -127,23 +150,19 @@ export const normalizeMatch = (rawMatch) => {
     availableSlots,
     fee: rawMatch.fee || (rawMatch.priceValue === 0 ? 'Free' : `₹${rawMatch.priceValue ?? 0} / player`),
     priceValue: Number.isFinite(Number(rawMatch.priceValue)) ? Number(rawMatch.priceValue) : 0,
-    organizerId:
-      rawMatch.organizerId && typeof rawMatch.organizerId === 'object'
-        ? rawMatch.organizerId.id || rawMatch.organizerId._id || ''
-        : rawMatch.organizerId || '',
+    organizerId: normalizedOrganizerId,
     organizer: normalizeOrganizer(rawMatch),
     players,
-    status: rawMatch.status || 'upcoming',
-    // Auth-neutral flags until authentication is implemented
-    isJoined: false,
-    isOrganized: false,
+    status: effectiveStatus,
+    isJoined,
+    isOrganized,
     isFromApi: true,
   }
 }
 
-export const normalizeMatches = (rawMatches) => {
+export const normalizeMatches = (rawMatches, currentUserId = '') => {
   if (!Array.isArray(rawMatches)) return []
-  return rawMatches.map(normalizeMatch).filter(Boolean)
+  return rawMatches.map((item) => normalizeMatch(item, currentUserId)).filter(Boolean)
 }
 
 const parseStartTimeParts = (timeSlot) => {

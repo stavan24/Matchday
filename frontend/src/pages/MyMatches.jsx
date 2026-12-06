@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import CIcon from '@coreui/icons-react'
 import {
@@ -7,32 +7,66 @@ import {
   cilCheckCircle,
   cilPlus,
   cilSearch,
+  cilWarning,
+  cilReload,
 } from '@coreui/icons'
+import { useAuth } from '../context/useAuth'
 import { useMatches } from '../context/useMatches'
 import MatchCard from '../components/matches/MatchCard'
 import MatchDetailsModal from '../components/matches/MatchDetailsModal'
 import '../components/matches/matches.css'
 import '../components/matches/appViews.css'
 
+const isPastMatch = (match) => {
+  if (!match) return false
+  if (match.status === 'past' || match.status === 'completed') return true
+  if (match.kickoffAt && new Date(match.kickoffAt) <= new Date()) return true
+  return false
+}
+
 const MyMatches = () => {
-  const { matches, selectedMatch, setSelectedMatch, toggleJoinMatch, cancelMatch, user } =
-    useMatches()
+  const { isAuthenticated, user: authUser } = useAuth()
+  const {
+    myMatches,
+    myMatchesLoading,
+    myMatchesError,
+    fetchMyMatches,
+    joinMatch,
+    leaveMatch,
+    matchActionLoading,
+    selectedMatch,
+    setSelectedMatch,
+  } = useMatches()
+
   const [activeTab, setActiveTab] = useState('joined') // 'joined' | 'organized' | 'past'
+  const [actionError, setActionError] = useState(null)
 
-  // Tab 1: Joined Matches (User joined, not the organizer, not past)
+  useEffect(() => {
+    if (!isAuthenticated) return undefined
+    const timer = setTimeout(() => {
+      fetchMyMatches()
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [isAuthenticated, fetchMyMatches])
+
+  // Tab 1: Joined Matches (User joined, not the organizer, upcoming)
   const joinedMatches = useMemo(() => {
-    return matches.filter((m) => m.isJoined && !m.isOrganized && m.status !== 'past')
-  }, [matches])
+    return myMatches.filter(
+      (m) => m.isJoined && !m.isOrganized && !isPastMatch(m) && m.status !== 'cancelled'
+    )
+  }, [myMatches])
 
-  // Tab 2: Organized Matches (Created by user, not past)
+  // Tab 2: Organized Matches (Created by user, upcoming)
   const organizedMatches = useMemo(() => {
-    return matches.filter((m) => m.isOrganized && m.status !== 'past')
-  }, [matches])
+    return myMatches.filter(
+      (m) => m.isOrganized && !isPastMatch(m) && m.status !== 'cancelled'
+    )
+  }, [myMatches])
 
-  // Tab 3: Past Matches (Completed)
+  // Tab 3: Past Matches (Completed / Ended / Cancelled)
   const pastMatches = useMemo(() => {
-    return matches.filter((m) => m.status === 'past' || m.date === 'Last Sunday')
-  }, [matches])
+    return myMatches.filter((m) => isPastMatch(m) || m.status === 'cancelled')
+  }, [myMatches])
 
   const currentTabMatches =
     activeTab === 'joined'
@@ -41,6 +75,72 @@ const MyMatches = () => {
         ? organizedMatches
         : pastMatches
 
+  const handleSelectMatch = (match) => {
+    setActionError(null)
+    setSelectedMatch(match)
+  }
+
+  const handleCloseModal = () => {
+    setActionError(null)
+    setSelectedMatch(null)
+  }
+
+  const handleToggleJoin = async (matchId) => {
+    if (!isAuthenticated || !matchId) return
+    setActionError(null)
+
+    const targetMatch =
+      (selectedMatch?.id === matchId && selectedMatch) ||
+      myMatches.find((m) => m.id === matchId)
+
+    try {
+      const updated = targetMatch?.isJoined
+        ? await leaveMatch(matchId)
+        : await joinMatch(matchId)
+
+      if (updated && !updated.isJoined && !updated.isOrganized) {
+        setSelectedMatch(null)
+      }
+    } catch (err) {
+      setActionError(err.message || 'Unable to update match registration.')
+    }
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="app-page-container">
+        <div className="page-header-row">
+          <div>
+            <h1 className="page-main-title">My Football Hub</h1>
+            <p className="page-main-subtitle">
+              Sign in to view your joined matches, hosted games, and playing history.
+            </p>
+          </div>
+        </div>
+
+        <div className="discovery-empty-state">
+          <div className="empty-state-icon-box">⚽</div>
+          <h3 className="empty-state-title">Sign In Required</h3>
+          <p className="empty-state-description">
+            Log in to your MatchDay account to see the matches you have joined or hosted.
+          </p>
+          <div className="empty-state-actions">
+            <Link
+              to="/login"
+              state={{ from: '/my-matches' }}
+              className="dashboard-btn find-btn"
+            >
+              Sign In
+            </Link>
+            <Link to="/find-matches" className="btn-modal-cancel">
+              Browse Matches
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="app-page-container">
       {/* HEADER SECTION */}
@@ -48,12 +148,17 @@ const MyMatches = () => {
         <div>
           <h1 className="page-main-title">My Football Hub</h1>
           <p className="page-main-subtitle">
-            Manage your booked slots, hosted friendly matches, and playing history for {user.name}.
+            Manage your booked slots, hosted friendly matches, and playing history for{' '}
+            {authUser?.name || 'Player'}.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <Link to="/find-matches" className="btn-modal-cancel" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          <Link
+            to="/find-matches"
+            className="btn-modal-cancel"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          >
             <CIcon icon={cilSearch} style={{ width: '13px', height: '13px' }} />
             Find Games
           </Link>
@@ -92,7 +197,7 @@ const MyMatches = () => {
             <CIcon icon={cilCheckCircle} />
           </div>
           <div className="metric-card-content">
-            <span className="metric-card-number">{user.matchesPlayed || 16}</span>
+            <span className="metric-card-number">{authUser?.matchesPlayed ?? 0}</span>
             <span className="metric-card-title">Career Matches Played</span>
           </div>
         </div>
@@ -128,15 +233,33 @@ const MyMatches = () => {
         </button>
       </div>
 
-      {/* MATCHES GRID OR EMPTY STATE */}
-      {currentTabMatches.length > 0 ? (
+      {/* MATCHES GRID OR LOADING / ERROR / EMPTY STATE */}
+      {myMatchesLoading ? (
+        <div className="discovery-loading-state">
+          <div className="loading-spinner" />
+          <p>Loading your matches...</p>
+        </div>
+      ) : myMatchesError ? (
+        <div className="discovery-error-state">
+          <CIcon icon={cilWarning} style={{ width: '28px', height: '28px' }} />
+          <h3>Unable to Load Your Matches</h3>
+          <p>{myMatchesError}</p>
+          <button
+            type="button"
+            className="dashboard-btn find-btn"
+            onClick={() => fetchMyMatches()}
+          >
+            <CIcon icon={cilReload} style={{ width: '14px', height: '14px' }} className="me-1" />
+            Retry
+          </button>
+        </div>
+      ) : currentTabMatches.length > 0 ? (
         <div className="matches-grid">
           {currentTabMatches.map((match) => (
             <MatchCard
               key={match.id}
               match={match}
-              onSelect={(m) => setSelectedMatch(m)}
-              onToggleJoin={toggleJoinMatch}
+              onSelect={handleSelectMatch}
             />
           ))}
         </div>
@@ -175,9 +298,10 @@ const MyMatches = () => {
       {selectedMatch && (
         <MatchDetailsModal
           match={selectedMatch}
-          onClose={() => setSelectedMatch(null)}
-          onToggleJoin={toggleJoinMatch}
-          onCancelMatch={cancelMatch}
+          onClose={handleCloseModal}
+          onToggleJoin={handleToggleJoin}
+          actionLoading={matchActionLoading}
+          actionError={actionError}
         />
       )}
     </div>

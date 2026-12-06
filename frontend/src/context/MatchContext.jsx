@@ -1,8 +1,15 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { MatchContext } from './matchContextInstance'
 import { useAuth } from './useAuth'
 import { MOCK_MATCHES } from '../data/mockMatches'
-import { getMatches, getMatchById, createMatchRequest } from '../services/api'
+import {
+  getMatches,
+  getMatchById,
+  getMyMatchesRequest,
+  createMatchRequest,
+  joinMatchRequest,
+  leaveMatchRequest,
+} from '../services/api'
 import { normalizeMatches, normalizeMatch } from '../utils/matchMapper'
 
 const INITIAL_FILTER = {
@@ -68,16 +75,34 @@ const normalizeQueryParams = (params = {}) => {
 }
 
 export const MatchProvider = ({ children }) => {
-  // Real backend matches state (Phase 3 Mission 2: Read-Only integration)
-  const [apiMatches, setApiMatches] = useState([])
+  const { user: authUser, isAuthenticated, getCurrentUser, expireSession } = useAuth()
+  const currentUserId = authUser?.id || authUser?._id || ''
+
+  // Real backend matches state (MongoDB)
+  const [rawApiMatches, setRawApiMatches] = useState([])
   const [matchesLoading, setMatchesLoading] = useState(true)
   const [matchesError, setMatchesError] = useState(null)
+
+  const [rawMyMatches, setRawMyMatches] = useState([])
+  const [myMatchesLoading, setMyMatchesLoading] = useState(false)
+  const [myMatchesError, setMyMatchesError] = useState(null)
+
+  const apiMatches = useMemo(
+    () => normalizeMatches(rawApiMatches, currentUserId),
+    [rawApiMatches, currentUserId]
+  )
+  const myMatches = useMemo(
+    () => normalizeMatches(rawMyMatches, currentUserId),
+    [rawMyMatches, currentUserId]
+  )
 
   const isMountedRef = useRef(true)
   const activeFetchControllerRef = useRef(null)
   const inFlightQueryKeyRef = useRef(null)
   const lastCompletedQueryKeyRef = useRef(null)
   const lastParamsRef = useRef({})
+  const inFlightMatchIdsRef = useRef(new Set())
+  const [matchActionLoading, setMatchActionLoading] = useState(false)
 
   const fetchMatches = useCallback(async (params = {}, options = {}) => {
     const { force = false } = options
@@ -108,8 +133,7 @@ export const MatchProvider = ({ children }) => {
       const payload = await getMatches(cleanParams, { signal: controller.signal })
       if (controller.signal.aborted || !isMountedRef.current) return
 
-      const normalized = normalizeMatches(payload?.data)
-      setApiMatches(normalized)
+      setRawApiMatches(Array.isArray(payload?.data) ? payload.data : [])
       lastCompletedQueryKeyRef.current = queryKey
       setMatchesError(null)
       setMatchesLoading(false)
@@ -137,10 +161,47 @@ export const MatchProvider = ({ children }) => {
     [fetchMatches]
   )
 
-  const fetchMatchById = useCallback(async (id, options = {}) => {
-    const payload = await getMatchById(id, options)
-    return normalizeMatch(payload?.data)
-  }, [])
+  const fetchMyMatches = useCallback(
+    async (options = {}) => {
+      if (!isAuthenticated) {
+        setRawMyMatches([])
+        setMyMatchesError(null)
+        setMyMatchesLoading(false)
+        return []
+      }
+
+      setMyMatchesLoading(true)
+      setMyMatchesError(null)
+
+      try {
+        const payload = await getMyMatchesRequest(options)
+        const docs = Array.isArray(payload?.data) ? payload.data : []
+        if (isMountedRef.current) {
+          setRawMyMatches(docs)
+          setMyMatchesError(null)
+          setMyMatchesLoading(false)
+        }
+        return docs
+      } catch (err) {
+        if (err.name === 'AbortError' || !isMountedRef.current) return []
+        if (err.status === 401) {
+          expireSession(err.message || 'Your session expired. Please sign in again.')
+        }
+        setMyMatchesError(err.message || 'Unable to load your matches from the server.')
+        setMyMatchesLoading(false)
+        return []
+      }
+    },
+    [isAuthenticated, expireSession]
+  )
+
+  const fetchMatchById = useCallback(
+    async (id, options = {}) => {
+      const payload = await getMatchById(id, options)
+      return normalizeMatch(payload?.data, currentUserId)
+    },
+    [currentUserId]
+  )
 
   // Fetch initial matches when application initializes
   useEffect(() => {
@@ -160,8 +221,22 @@ export const MatchProvider = ({ children }) => {
     }
   }, [fetchMatches])
 
-  // Local mock match state retained for pages not yet migrated to backend APIs
-  // (CreateMatch, MyMatches, Calendar)
+  // Keep My Matches synced with authenticated session
+  useEffect(() => {
+    const syncTimer = setTimeout(() => {
+      if (isAuthenticated && currentUserId) {
+        fetchMyMatches()
+      } else {
+        setRawMyMatches([])
+        setMyMatchesError(null)
+        setMyMatchesLoading(false)
+      }
+    }, 0)
+
+    return () => clearTimeout(syncTimer)
+  }, [isAuthenticated, currentUserId, fetchMyMatches])
+
+  // Local mock match state retained strictly for Calendar page
   const [matches, setMatches] = useState(() => {
     try {
       const saved = localStorage.getItem('matchday_matches')
@@ -179,9 +254,8 @@ export const MatchProvider = ({ children }) => {
     }
   }, [matches])
 
-  // Fallback mock user for non-migrated pages when unauthenticated;
+  // Fallback mock user for Calendar when unauthenticated;
   // authenticated user from AuthContext takes precedence.
-  const { user: authUser, getCurrentUser, expireSession } = useAuth()
   const [mockUser, setMockUser] = useState(() => {
     try {
       const saved = localStorage.getItem('matchday_user')
@@ -207,12 +281,12 @@ export const MatchProvider = ({ children }) => {
   // Lightweight Toast System
   const [toast, setToast] = useState(null)
 
-  const showToast = (message, type = 'success') => {
+  const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type })
     setTimeout(() => {
       setToast(null)
     }, 3200)
-  }
+  }, [])
 
   const markAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
@@ -354,13 +428,18 @@ export const MatchProvider = ({ children }) => {
     async (matchPayload) => {
       try {
         const response = await createMatchRequest(matchPayload)
-        const created = normalizeMatch(response?.data)
+        const rawCreated = response?.data
+        const created = normalizeMatch(rawCreated, currentUserId)
 
         lastCompletedQueryKeyRef.current = null
-        if (created) {
-          setApiMatches((prev) => {
-            const withoutDup = prev.filter((m) => m.id !== created.id)
-            return [created, ...withoutDup]
+        if (rawCreated && created) {
+          setRawApiMatches((prev) => {
+            const withoutDup = prev.filter((m) => (m.id || m._id) !== created.id)
+            return [rawCreated, ...withoutDup]
+          })
+          setRawMyMatches((prev) => {
+            const withoutDup = prev.filter((m) => (m.id || m._id) !== created.id)
+            return [rawCreated, ...withoutDup]
           })
         }
 
@@ -377,7 +456,73 @@ export const MatchProvider = ({ children }) => {
         throw err
       }
     },
-    [refreshMatches, getCurrentUser, expireSession]
+    [currentUserId, refreshMatches, getCurrentUser, expireSession, showToast]
+  )
+
+  const mutateMatchParticipation = useCallback(
+    async (matchId, action) => {
+      if (!matchId || inFlightMatchIdsRef.current.has(matchId)) {
+        return null
+      }
+
+      inFlightMatchIdsRef.current.add(matchId)
+      setMatchActionLoading(true)
+
+      try {
+        const response =
+          action === 'join'
+            ? await joinMatchRequest(matchId)
+            : await leaveMatchRequest(matchId)
+
+        const rawUpdated = response?.data
+        const normalized = normalizeMatch(rawUpdated, currentUserId)
+
+        if (rawUpdated && normalized) {
+          setRawApiMatches((prev) =>
+            prev.map((m) => ((m.id || m._id) === normalized.id ? rawUpdated : m))
+          )
+          setRawMyMatches((prev) => {
+            const filtered = prev.filter((m) => (m.id || m._id) !== normalized.id)
+            if (normalized.isJoined || normalized.isOrganized) {
+              return [rawUpdated, ...filtered]
+            }
+            return filtered
+          })
+          setSelectedMatch((prev) => (prev?.id === normalized.id ? normalized : prev))
+        }
+
+        getCurrentUser().catch(() => {})
+
+        if (action === 'join') {
+          showToast(`Reserved slot for ${normalized?.title || 'match'}!`, 'success')
+        } else {
+          showToast(`Left ${normalized?.title || 'match'}. Slot opened up.`, 'info')
+        }
+
+        return normalized
+      } catch (err) {
+        if (err.status === 401) {
+          expireSession(err.message || 'Your session expired. Please sign in again.')
+        }
+        throw err
+      } finally {
+        inFlightMatchIdsRef.current.delete(matchId)
+        if (isMountedRef.current) {
+          setMatchActionLoading(inFlightMatchIdsRef.current.size > 0)
+        }
+      }
+    },
+    [currentUserId, getCurrentUser, expireSession, showToast]
+  )
+
+  const joinMatch = useCallback(
+    (matchId) => mutateMatchParticipation(matchId, 'join'),
+    [mutateMatchParticipation]
+  )
+
+  const leaveMatch = useCallback(
+    (matchId) => mutateMatchParticipation(matchId, 'leave'),
+    [mutateMatchParticipation]
   )
 
   const cancelMatch = (matchId) => {
@@ -403,6 +548,13 @@ export const MatchProvider = ({ children }) => {
         fetchMatches,
         refreshMatches,
         fetchMatchById,
+        myMatches,
+        myMatchesLoading,
+        myMatchesError,
+        fetchMyMatches,
+        joinMatch,
+        leaveMatch,
+        matchActionLoading,
         matches,
         user,
         filter,
