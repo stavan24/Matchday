@@ -145,3 +145,93 @@ export const normalizeMatches = (rawMatches) => {
   if (!Array.isArray(rawMatches)) return []
   return rawMatches.map(normalizeMatch).filter(Boolean)
 }
+
+const parseStartTimeParts = (timeSlot) => {
+  if (typeof timeSlot !== 'string' || !timeSlot.trim()) return null
+  const firstSegment = timeSlot.split('-')[0].trim()
+
+  // Match 12-hour format: e.g. "8:00 PM", "8 PM", "7:30am"
+  const match12 = firstSegment.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/i)
+  if (match12) {
+    let hours = parseInt(match12[1], 10)
+    const minutes = match12[2] ? parseInt(match12[2], 10) : 0
+    const meridiem = match12[3].toUpperCase()
+    if (hours < 1 || hours > 12 || minutes < 0 || minutes > 59) return null
+    if (meridiem === 'PM' && hours !== 12) hours += 12
+    if (meridiem === 'AM' && hours === 12) hours = 0
+    return { hours, minutes }
+  }
+
+  // Match 24-hour format: e.g. "20:00" or "07:30"
+  const match24 = firstSegment.match(/^([01]?\d|2[0-3]):([0-5]\d)$/)
+  if (match24) {
+    return {
+      hours: parseInt(match24[1], 10),
+      minutes: parseInt(match24[2], 10),
+    }
+  }
+
+  return null
+}
+
+/**
+ * Converts frontend date selector ('Today', 'Tomorrow', 'This Weekend', or YYYY-MM-DD)
+ * and time slot string (e.g. '8:00 PM - 9:30 PM') into a Date object for backend kickoffAt.
+ */
+export const buildKickoffAtFromForm = (dateOption, timeSlot) => {
+  const timeParts = parseStartTimeParts(timeSlot)
+  if (!timeParts) {
+    return { error: 'Please enter a valid kickoff time (e.g. 8:00 PM - 9:30 PM).' }
+  }
+
+  const now = new Date()
+  let target = new Date(now)
+  target.setHours(timeParts.hours, timeParts.minutes, 0, 0)
+
+  if (dateOption === 'Today') {
+    if (target.getTime() <= now.getTime()) {
+      return {
+        error:
+          'Selected kickoff time has already passed today. Choose a later time or select Tomorrow / This Weekend.',
+      }
+    }
+    return { kickoffAt: target }
+  }
+
+  if (dateOption === 'Tomorrow') {
+    target.setDate(target.getDate() + 1)
+    return { kickoffAt: target }
+  }
+
+  if (dateOption === 'This Weekend') {
+    const day = now.getDay()
+    if (day === 0) {
+      // Sunday: use today if kickoff is still ahead; otherwise next Saturday
+      if (target.getTime() <= now.getTime()) {
+        target.setDate(target.getDate() + 6)
+      }
+    } else if (day === 6) {
+      // Saturday: use today if ahead; otherwise Sunday (+1 day)
+      if (target.getTime() <= now.getTime()) {
+        target.setDate(target.getDate() + 1)
+      }
+    } else {
+      target.setDate(target.getDate() + (6 - day))
+    }
+    return { kickoffAt: target }
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(dateOption || '').trim())) {
+    const [year, month, day] = String(dateOption).trim().split('-').map(Number)
+    target = new Date(year, month - 1, day, timeParts.hours, timeParts.minutes, 0, 0)
+    if (Number.isNaN(target.getTime())) {
+      return { error: 'Please select a valid match date.' }
+    }
+    if (target.getTime() <= now.getTime()) {
+      return { error: 'Kickoff date and time must be in the future.' }
+    }
+    return { kickoffAt: target }
+  }
+
+  return { error: 'Please select a valid match date.' }
+}

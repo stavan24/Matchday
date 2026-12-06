@@ -113,6 +113,13 @@ export const AuthProvider = ({ children }) => {
     setAuthError(null)
   }, [])
 
+  const expireSession = useCallback((message) => {
+    clearAuthToken()
+    setToken(null)
+    setUser(null)
+    setAuthError(message || 'Your session expired. Please sign in again.')
+  }, [])
+
   return (
     <AuthContext.Provider
       value={{
@@ -125,6 +132,7 @@ export const AuthProvider = ({ children }) => {
         login,
         logout,
         updateProfile,
+        expireSession,
         getCurrentUser: restoreSession,
         clearAuthError,
       }}

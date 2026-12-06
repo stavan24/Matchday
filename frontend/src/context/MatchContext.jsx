@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { MatchContext } from './matchContextInstance'
 import { useAuth } from './useAuth'
 import { MOCK_MATCHES } from '../data/mockMatches'
-import { getMatches, getMatchById } from '../services/api'
+import { getMatches, getMatchById, createMatchRequest } from '../services/api'
 import { normalizeMatches, normalizeMatch } from '../utils/matchMapper'
 
 const INITIAL_FILTER = {
@@ -181,7 +181,7 @@ export const MatchProvider = ({ children }) => {
 
   // Fallback mock user for non-migrated pages when unauthenticated;
   // authenticated user from AuthContext takes precedence.
-  const { user: authUser } = useAuth()
+  const { user: authUser, getCurrentUser, expireSession } = useAuth()
   const [mockUser, setMockUser] = useState(() => {
     try {
       const saved = localStorage.getItem('matchday_user')
@@ -350,77 +350,35 @@ export const MatchProvider = ({ children }) => {
     })
   }
 
-  const createMatch = (newMatchData) => {
-    const totalCapacity = parseInt(newMatchData.totalCapacity, 10) || 10
-    const rawFee = String(newMatchData.fee || '₹250').trim()
-    const formattedFee = rawFee.toLowerCase().includes('free')
-      ? 'Free'
-      : rawFee.startsWith('₹')
-        ? (rawFee.includes('/') ? rawFee : `${rawFee} / player`)
-        : `₹${rawFee} / player`
+  const createMatch = useCallback(
+    async (matchPayload) => {
+      try {
+        const response = await createMatchRequest(matchPayload)
+        const created = normalizeMatch(response?.data)
 
-    const newMatch = {
-      id: `m_${Date.now()}`,
-      title: newMatchData.title.trim(),
-      venue: newMatchData.venue.trim(),
-      address: newMatchData.address ? newMatchData.address.trim() : newMatchData.venue.trim(),
-      location: newMatchData.location,
-      date: newMatchData.date,
-      time: newMatchData.time,
-      duration: newMatchData.duration || '90 mins',
-      format: newMatchData.format,
-      skill: newMatchData.skill,
-      totalCapacity,
-      registeredPlayers: 0,
-      availableSlots: totalCapacity,
-      fee: formattedFee,
-      priceValue: parseInt(String(rawFee).replace(/[^0-9]/g, ''), 10) || 0,
-      organizer: {
-        name: `${user.name} (You)`,
-        avatar: '/avatar.svg',
-        rating: 5.0,
-        matchesHosted: user.matchesOrganized + 1,
-        role: 'Host & Organizer',
-      },
-      players: [],
-      description:
-        newMatchData.description?.trim() ||
-        'Casual friendly football match organized on MatchDay. All players welcome.',
-      rules:
-        newMatchData.rules?.trim() ||
-        'Astro turf shoes or sneakers only. Please arrive 15 minutes before kickoff.',
-      amenities:
-        newMatchData.amenities && newMatchData.amenities.length > 0
-          ? newMatchData.amenities
-          : ['Bibs Provided', 'Match Ball', 'Drinking Water'],
-      isJoined: false,
-      isOrganized: true,
-      status: 'upcoming',
-    }
+        lastCompletedQueryKeyRef.current = null
+        if (created) {
+          setApiMatches((prev) => {
+            const withoutDup = prev.filter((m) => m.id !== created.id)
+            return [created, ...withoutDup]
+          })
+        }
 
-    setMatches((prev) => [newMatch, ...prev])
-    if (!authUser) {
-      setMockUser((prev) => ({
-        ...prev,
-        matchesOrganized: prev.matchesOrganized + 1,
-      }))
-    }
-    showToast(`Match "${newMatch.title}" published!`, 'success')
+        // Refresh authoritative MongoDB list and authenticated user hosted count
+        await refreshMatches({})
+        getCurrentUser().catch(() => {})
 
-    setNotifications((prev) => [
-      {
-        id: `n_${Date.now()}`,
-        title: 'Match Published',
-        message: `Your match "${newMatch.title}" is now live for registrations.`,
-        time: 'Just now',
-        read: false,
-        type: 'info',
-      },
-      ...prev,
-    ])
-
-    return newMatch
-  }
+        showToast(`Match "${created?.title || matchPayload.title}" published!`, 'success')
+        return created
+      } catch (err) {
+        if (err.status === 401) {
+          expireSession(err.message || 'Your session expired. Please sign in again.')
+        }
+        throw err
+      }
+    },
+    [refreshMatches, getCurrentUser, expireSession]
+  )
 
   const cancelMatch = (matchId) => {
     setMatches((prev) => prev.filter((m) => m.id !== matchId))

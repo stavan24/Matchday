@@ -137,4 +137,11 @@ export const getHealth = (options = {}) => {
   return requestJson('/api/health', options)
 }
 
+export const createMatchRequest = (matchPayload, options = {}) => {
+  return postJson('/api/matches', matchPayload, {
+    ...options,
+    auth: true,
+  })
+}
+
 export { API_BASE_URL, AUTH_TOKEN_KEY }

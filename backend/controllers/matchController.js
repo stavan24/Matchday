@@ -1,5 +1,5 @@
 const mongoose = require('mongoose')
-require('../models/User')
+const User = require('../models/User')
 const Match = require('../models/Match')
 
 const VALID_LOCATIONS = ['Thane', 'Mumbai', 'Navi Mumbai']
@@ -209,7 +209,191 @@ const getMatchById = async (req, res, next) => {
   }
 }
 
+/**
+ * POST /api/matches
+ * Create a new football match owned by the authenticated user (req.user).
+ */
+const createMatch = async (req, res, next) => {
+  try {
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        error: 'DatabaseUnavailable',
+        message: 'Database connection is not active.',
+      })
+    }
+
+    if (!req.user || !req.user._id) {
+      return res.status(401).json({
+        success: false,
+        error: 'Unauthorized',
+        message: 'Authentication is required to create a match.',
+      })
+    }
+
+    const {
+      title,
+      venue,
+      address,
+      location,
+      kickoffAt,
+      time,
+      duration,
+      format,
+      skill,
+      totalCapacity,
+      fee,
+      priceValue,
+      description,
+      rules,
+      instructions,
+      amenities,
+    } = req.body || {}
+
+    const errors = []
+
+    if (!kickoffAt) {
+      errors.push('Kickoff date and time (kickoffAt) is required.')
+    }
+    const parsedKickoff = kickoffAt ? new Date(kickoffAt) : null
+    if (kickoffAt && (!parsedKickoff || Number.isNaN(parsedKickoff.getTime()))) {
+      errors.push('Kickoff date and time must be a valid date.')
+    } else if (parsedKickoff && parsedKickoff.getTime() < Date.now() - 60000) {
+      errors.push('Kickoff date and time cannot be in the past.')
+    }
+
+    if (totalCapacity === undefined || totalCapacity === null || totalCapacity === '') {
+      errors.push('Total player capacity is required.')
+    }
+    const parsedCapacity = Number(totalCapacity)
+    if (
+      totalCapacity !== undefined &&
+      totalCapacity !== null &&
+      totalCapacity !== '' &&
+      (!Number.isInteger(parsedCapacity) || parsedCapacity < 4 || parsedCapacity > 50)
+    ) {
+      errors.push('Total capacity must be a whole number between 4 and 50.')
+    }
+
+    let normalizedDuration = '90 mins'
+    if (duration !== undefined && duration !== null) {
+      if (typeof duration !== 'string' || !duration.trim() || duration.trim().length > 40) {
+        errors.push('Duration must be a valid non-empty string up to 40 characters.')
+      } else {
+        normalizedDuration = duration.trim()
+      }
+    }
+
+    let normalizedAmenities = ['Bibs Provided', 'Match Ball', 'Drinking Water']
+    if (amenities !== undefined) {
+      if (!Array.isArray(amenities) || amenities.length > 20) {
+        errors.push('Amenities must be an array with at most 20 items.')
+      } else {
+        normalizedAmenities = amenities
+          .filter((item) => typeof item === 'string' && item.trim() !== '')
+          .map((item) => item.trim())
+      }
+    }
+
+    let resolvedPriceValue = 0
+    let resolvedFee = 'Free'
+
+    if (priceValue !== undefined && priceValue !== null && priceValue !== '') {
+      const numPrice = Number(priceValue)
+      if (!Number.isFinite(numPrice) || numPrice < 0) {
+        errors.push('Match fee cannot be negative.')
+      } else {
+        resolvedPriceValue = numPrice
+        resolvedFee = numPrice === 0 ? 'Free' : `₹${numPrice} / player`
+      }
+    } else if (fee !== undefined && fee !== null && String(fee).trim() !== '') {
+      const rawFee = String(fee).trim()
+      if (rawFee.toLowerCase().includes('free')) {
+        resolvedPriceValue = 0
+        resolvedFee = 'Free'
+      } else {
+        if (rawFee.startsWith('-')) {
+          errors.push('Match fee cannot be negative.')
+        } else {
+          const digits = rawFee.replace(/[^0-9.]/g, '')
+          const parsedFee = digits ? Number(digits) : NaN
+          if (!Number.isFinite(parsedFee) || parsedFee < 0) {
+            errors.push('Please provide a valid match fee amount or Free.')
+          } else {
+            resolvedPriceValue = parsedFee
+            resolvedFee = parsedFee === 0 ? 'Free' : `₹${parsedFee} / player`
+          }
+        }
+      }
+    }
+
+    if (errors.length > 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'ValidationError',
+        message: errors.join(' '),
+      })
+    }
+
+    const match = await Match.create({
+      title,
+      venue,
+      address,
+      location,
+      kickoffAt: parsedKickoff,
+      time: typeof time === 'string' ? time.trim() : '',
+      duration: normalizedDuration,
+      format,
+      skill,
+      description,
+      instructions: typeof instructions === 'string' ? instructions.trim() : '',
+      ...(typeof rules === 'string' && rules.trim() !== '' && { rules: rules.trim() }),
+      amenities: normalizedAmenities,
+      // Always derive organizer strictly from authenticated req.user
+      organizerId: req.user._id,
+      organizer: {
+        name: req.user.name,
+        avatar: req.user.avatar || '/avatar.svg',
+        rating: 5.0,
+        matchesHosted: (req.user.matchesOrganized || 0) + 1,
+        role: 'Host & Organizer',
+      },
+      // New matches start with zero participants
+      players: [],
+      totalCapacity: parsedCapacity,
+      registeredPlayers: 0,
+      availableSlots: parsedCapacity,
+      fee: resolvedFee,
+      priceValue: resolvedPriceValue,
+      status: 'upcoming',
+    })
+
+    await User.findByIdAndUpdate(req.user._id, {
+      $inc: { matchesOrganized: 1 },
+    })
+
+    await match.populate('organizerId', PUBLIC_USER_FIELDS)
+
+    return res.status(201).json({
+      success: true,
+      message: 'Match created successfully.',
+      data: match,
+    })
+  } catch (err) {
+    if (err.name === 'ValidationError') {
+      const messages = Object.values(err.errors || {}).map((e) => e.message)
+      return res.status(400).json({
+        success: false,
+        error: 'ValidationError',
+        message: messages.join(' ') || err.message,
+      })
+    }
+    return next(err)
+  }
+}
+
 module.exports = {
   getAllMatches,
   getMatchById,
+  createMatch,
 }

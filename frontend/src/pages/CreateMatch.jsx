@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import CIcon from '@coreui/icons-react'
 import {
@@ -11,6 +11,7 @@ import {
   cilWarning,
 } from '@coreui/icons'
 import { useMatches } from '../context/useMatches'
+import { buildKickoffAtFromForm } from '../utils/matchMapper'
 import MatchCard from '../components/matches/MatchCard'
 import '../components/matches/matches.css'
 import '../components/matches/appViews.css'
@@ -59,8 +60,18 @@ const CreateMatch = () => {
   })
 
   const [errors, setErrors] = useState({})
+  const [submitError, setSubmitError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [successToast, setSuccessToast] = useState(false)
+  const redirectTimerRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current)
+      }
+    }
+  }, [])
 
   // Handle Format change with capacity auto-adjustment
   const handleFormatChange = (newFormat) => {
@@ -93,17 +104,26 @@ const CreateMatch = () => {
 
     if (!formData.venue.trim()) errs.venue = 'Venue / Turf name is required'
     if (!formData.address.trim()) errs.address = 'Venue address is required'
-    if (!formData.time.trim()) errs.time = 'Match starting time is required'
+    if (!formData.time.trim()) {
+      errs.time = 'Match starting time is required'
+    } else {
+      const { error: kickoffError } = buildKickoffAtFromForm(formData.date, formData.time)
+      if (kickoffError) {
+        errs.time = kickoffError
+      }
+    }
 
-    const capacityNum = parseInt(formData.totalCapacity, 10)
-    if (isNaN(capacityNum) || capacityNum < 4) {
-      errs.totalCapacity = 'Capacity must be at least 4 players'
+    const capacityNum = Number(formData.totalCapacity)
+    if (!Number.isInteger(capacityNum) || capacityNum < 4) {
+      errs.totalCapacity = 'Capacity must be a whole number of at least 4 players'
     } else if (capacityNum > 30) {
       errs.totalCapacity = 'Maximum capacity is 30 players'
     }
 
     if (!formData.fee.trim()) {
       errs.fee = 'Match fee is required (enter 0 or Free if casual)'
+    } else if (formData.fee.trim().startsWith('-')) {
+      errs.fee = 'Match fee cannot be negative'
     }
 
     if (!formData.description.trim()) {
@@ -115,25 +135,52 @@ const CreateMatch = () => {
   }
 
   // Form Submission
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    if (isSubmitting) return
+
+    setSubmitError('')
+    setSuccessToast(false)
+
     if (!validateForm()) return
+
+    const { kickoffAt, error: kickoffError } = buildKickoffAtFromForm(
+      formData.date,
+      formData.time
+    )
+    if (kickoffError || !kickoffAt) {
+      setErrors((prev) => ({ ...prev, time: kickoffError || 'Invalid kickoff time.' }))
+      return
+    }
 
     setIsSubmitting(true)
 
     try {
-      createMatch({
-        ...formData,
-        fee: formData.fee.toLowerCase().includes('free') ? 'Free' : `₹${formData.fee}`,
+      await createMatch({
+        title: formData.title.trim(),
+        venue: formData.venue.trim(),
+        address: formData.address.trim(),
+        location: formData.location,
+        kickoffAt: kickoffAt.toISOString(),
+        time: formData.time.trim(),
+        duration: formData.duration,
+        format: formData.format,
+        skill: formData.skill,
+        totalCapacity: parseInt(formData.totalCapacity, 10),
+        fee: formData.fee.trim(),
+        description: formData.description.trim(),
+        rules: formData.rules.trim(),
+        instructions: formData.instructions.trim(),
+        amenities: formData.amenities,
       })
 
       setSuccessToast(true)
 
-      // Short delay for visual feedback before navigation
-      setTimeout(() => {
+      redirectTimerRef.current = setTimeout(() => {
         navigate('/find-matches')
-      }, 1200)
-    } catch {
+      }, 900)
+    } catch (err) {
+      setSubmitError(err.message || 'Unable to create match. Please try again.')
       setIsSubmitting(false)
     }
   }
@@ -491,6 +538,13 @@ const CreateMatch = () => {
             <div className="form-error-banner">
               <CIcon icon={cilWarning} style={{ width: '14px', height: '14px' }} />
               <span>Please correct the highlighted fields before submitting.</span>
+            </div>
+          )}
+
+          {submitError && (
+            <div className="form-error-banner auth-error-box" role="alert">
+              <CIcon icon={cilWarning} style={{ width: '15px', height: '15px', flexShrink: 0 }} />
+              <span>{submitError}</span>
             </div>
           )}
         </form>
