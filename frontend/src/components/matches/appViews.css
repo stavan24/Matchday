@@ -581,6 +581,64 @@
 }
 
 /* --------------------------------------------------------------------------
+   AUTH PAGES (LOGIN & REGISTER)
+   -------------------------------------------------------------------------- */
+
+.auth-page-container {
+  display: flex;
+  justify-content: center;
+  padding-top: 20px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 480px;
+  padding: 28px;
+}
+
+.auth-card-header {
+  margin-bottom: 22px;
+}
+
+.auth-error-box {
+  background: var(--md-danger-bg);
+  border: 1px solid var(--md-danger-border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  margin-top: 4px;
+  margin-bottom: 14px;
+}
+
+.auth-submit-btn {
+  margin-top: 6px;
+}
+
+.auth-footer-row {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--md-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--md-text-secondary);
+}
+
+.auth-switch-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--md-accent-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-switch-link:hover {
+  text-decoration: underline;
+}
+
+/* --------------------------------------------------------------------------
    RESPONSIVE DESIGN
    -------------------------------------------------------------------------- */
 

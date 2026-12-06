@@ -5,6 +5,7 @@ const cors = require('cors')
 const { connectDB } = require('./config/db')
 const healthRoutes = require('./routes/healthRoutes')
 const matchRoutes = require('./routes/matchRoutes')
+const authRoutes = require('./routes/authRoutes')
 const notFound = require('./middleware/notFound')
 const errorHandler = require('./middleware/errorHandler')
 
@@ -73,6 +74,9 @@ app.use('/api/health', healthRoutes)
 
 // Match Read APIs
 app.use('/api/matches', matchRoutes)
+
+// Authentication APIs
+app.use('/api/auth', authRoutes)
 
 // ============================================================================
 // ERROR HANDLING MIDDLEWARE

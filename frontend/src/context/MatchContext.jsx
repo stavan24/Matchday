@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { MatchContext } from './matchContextInstance'
+import { useAuth } from './useAuth'
 import { MOCK_MATCHES } from '../data/mockMatches'
 import { getMatches, getMatchById } from '../services/api'
 import { normalizeMatches, normalizeMatch } from '../utils/matchMapper'
@@ -178,8 +179,10 @@ export const MatchProvider = ({ children }) => {
     }
   }, [matches])
 
-  // User state with local storage persistence
-  const [user, setUser] = useState(() => {
+  // Fallback mock user for non-migrated pages when unauthenticated;
+  // authenticated user from AuthContext takes precedence.
+  const { user: authUser } = useAuth()
+  const [mockUser, setMockUser] = useState(() => {
     try {
       const saved = localStorage.getItem('matchday_user')
       return saved ? JSON.parse(saved) : INITIAL_USER
@@ -190,11 +193,13 @@ export const MatchProvider = ({ children }) => {
 
   useEffect(() => {
     try {
-      localStorage.setItem('matchday_user', JSON.stringify(user))
+      localStorage.setItem('matchday_user', JSON.stringify(mockUser))
     } catch (err) {
       console.warn('Storage save error:', err)
     }
-  }, [user])
+  }, [mockUser])
+
+  const user = authUser || mockUser
 
   // Notifications state
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS)
@@ -225,7 +230,7 @@ export const MatchProvider = ({ children }) => {
       console.warn('Storage reset error:', err)
     }
     setMatches(MOCK_MATCHES)
-    setUser(INITIAL_USER)
+    setMockUser(INITIAL_USER)
     showToast('Platform reset to initial demo data', 'info')
   }
 
@@ -394,10 +399,12 @@ export const MatchProvider = ({ children }) => {
     }
 
     setMatches((prev) => [newMatch, ...prev])
-    setUser((prev) => ({
-      ...prev,
-      matchesOrganized: prev.matchesOrganized + 1,
-    }))
+    if (!authUser) {
+      setMockUser((prev) => ({
+        ...prev,
+        matchesOrganized: prev.matchesOrganized + 1,
+      }))
+    }
     showToast(`Match "${newMatch.title}" published!`, 'success')
 
     setNotifications((prev) => [
@@ -424,7 +431,8 @@ export const MatchProvider = ({ children }) => {
   }
 
   const updateUser = (updatedData) => {
-    setUser((prev) => ({ ...prev, ...updatedData }))
+    if (authUser) return
+    setMockUser((prev) => ({ ...prev, ...updatedData }))
     showToast('Profile updated successfully!', 'success')
   }
 

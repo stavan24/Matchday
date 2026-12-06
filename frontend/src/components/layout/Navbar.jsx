@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { CNavbar, CContainer, CAvatar } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
-import { cilSearch, cilBell, cilSun, cilMoon } from '@coreui/icons'
+import { cilSearch, cilBell, cilSun, cilMoon, cilAccountLogout } from '@coreui/icons'
 import { useMatches } from '../../context/useMatches'
 import { useTheme } from '../../context/useTheme'
+import { useAuth } from '../../context/useAuth'
 
 const PAGE_TITLES = {
   '/': 'Dashboard',
@@ -13,6 +14,8 @@ const PAGE_TITLES = {
   '/my-matches': 'My Matches',
   '/calendar': 'Match Calendar',
   '/settings': 'Settings',
+  '/login': 'Sign In',
+  '/register': 'Create Account',
 }
 
 const Navbar = () => {
@@ -24,6 +27,7 @@ const Navbar = () => {
   const navigate = useNavigate()
   const { setSearchFilter } = useMatches()
   const { theme, toggleTheme } = useTheme()
+  const { user, isAuthenticated, authLoading, logout } = useAuth()
 
   const currentTitle = PAGE_TITLES[location.pathname] || 'MatchDay'
 
@@ -127,11 +131,35 @@ const Navbar = () => {
 
           <span className="navbar-divider" aria-hidden="true" />
 
+          {/* AUTH STATUS & PROFILE */}
+          {!authLoading && (
+            isAuthenticated ? (
+              <div className="navbar-auth-group">
+                <span className="navbar-user-name" title={user?.tag || user?.email}>
+                  {user?.name}
+                </span>
+                <button
+                  type="button"
+                  className="navbar-icon-btn"
+                  onClick={logout}
+                  aria-label="Sign out"
+                  title="Sign out"
+                >
+                  <CIcon icon={cilAccountLogout} />
+                </button>
+              </div>
+            ) : (
+              <Link to="/login" className="navbar-auth-link">
+                Sign in
+              </Link>
+            )
+          )}
+
           {/* PROFILE AVATAR */}
           <CAvatar
             className="navbar-avatar"
-            src="/avatar.svg"
-            alt="Player profile"
+            src={user?.avatar || '/avatar.svg'}
+            alt={user?.name || 'Player profile'}
           />
         </div>
       </CContainer>

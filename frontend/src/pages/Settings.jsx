@@ -2,58 +2,86 @@ import { useState } from 'react'
 import CIcon from '@coreui/icons-react'
 import {
   cilUser,
-  cilStar,
   cilCheck,
   cilBell,
   cilLocationPin,
+  cilWarning,
 } from '@coreui/icons'
-import { useMatches } from '../context/useMatches'
+import { useAuth } from '../context/useAuth'
 import '../components/matches/appViews.css'
 
 const POSITIONS = ['Forward', 'Midfielder', 'Defender', 'Goalkeeper']
 const SKILLS = ['Beginner', 'Intermediate', 'Advanced']
 const LOCATIONS = ['Thane', 'Mumbai', 'Navi Mumbai']
 
-const Settings = () => {
-  const { user, updateUser } = useMatches()
-
+const SettingsProfileForm = ({ user, onUpdateProfile }) => {
   const [formState, setFormState] = useState({
-    name: user.name || 'Alex Morgan',
-    tag: user.tag || '@alex_m10',
-    city: user.city || 'Thane',
-    preferredPosition: user.preferredPosition || 'Midfielder',
-    skillLevel: user.skillLevel || 'Intermediate',
-    phone: user.phone || '+91 98765 43210',
-    bio:
-      user.bio ||
-      'Passionate box-to-box midfielder looking for regular weeknight and weekend friendly turf matches in Thane & Mumbai.',
-    notifications: user.notifications ?? true,
-    weekendAlerts: true,
+    name: user?.name || '',
+    tag: user?.tag || '',
+    city: user?.city || 'Thane',
+    preferredPosition: user?.preferredPosition || 'Midfielder',
+    skillLevel: user?.skillLevel || 'Intermediate',
+    phone: user?.phone || '',
+    bio: user?.bio || '',
+    notifications: user?.notifications ?? true,
+    weekendAlerts: user?.weekendAlerts ?? true,
   })
 
+  const [isSaving, setIsSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [savedSuccess, setSavedSuccess] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    updateUser(formState)
-    setSavedSuccess(true)
-    setTimeout(() => {
-      setSavedSuccess(false)
-    }, 2500)
+    setSaveError('')
+    setSavedSuccess(false)
+
+    if (!formState.name.trim() || formState.name.trim().length < 2) {
+      setSaveError('Name must be at least 2 characters.')
+      return
+    }
+
+    setIsSaving(true)
+    try {
+      const updatedUser = await onUpdateProfile({
+        name: formState.name.trim(),
+        tag: formState.tag.trim(),
+        city: formState.city,
+        preferredPosition: formState.preferredPosition,
+        skillLevel: formState.skillLevel,
+        phone: formState.phone.trim(),
+        bio: formState.bio.trim(),
+        notifications: formState.notifications,
+        weekendAlerts: formState.weekendAlerts,
+      })
+
+      if (updatedUser) {
+        setFormState({
+          name: updatedUser.name || '',
+          tag: updatedUser.tag || '',
+          city: updatedUser.city || 'Thane',
+          preferredPosition: updatedUser.preferredPosition || 'Midfielder',
+          skillLevel: updatedUser.skillLevel || 'Intermediate',
+          phone: updatedUser.phone || '',
+          bio: updatedUser.bio || '',
+          notifications: updatedUser.notifications ?? true,
+          weekendAlerts: updatedUser.weekendAlerts ?? true,
+        })
+      }
+
+      setSavedSuccess(true)
+      setTimeout(() => {
+        setSavedSuccess(false)
+      }, 2500)
+    } catch (err) {
+      setSaveError(err.message || 'Failed to save profile changes.')
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   return (
-    <div className="app-page-container">
-      {/* HEADER SECTION */}
-      <div className="page-header-row">
-        <div>
-          <h1 className="page-main-title">Profile & Settings</h1>
-          <p className="page-main-subtitle">
-            Manage your footballer bio, playing position, and squad communication preferences.
-          </p>
-        </div>
-      </div>
-
+    <>
       {savedSuccess && (
         <div className="save-success-banner">
           <CIcon icon={cilCheck} style={{ width: '18px', height: '18px' }} />
@@ -61,43 +89,56 @@ const Settings = () => {
         </div>
       )}
 
+      {saveError && (
+        <div className="form-error-banner auth-error-box" role="alert">
+          <CIcon icon={cilWarning} style={{ width: '16px', height: '16px', flexShrink: 0 }} />
+          <span>{saveError}</span>
+        </div>
+      )}
+
       <div className="settings-grid">
         {/* LEFT: PROFILE SUMMARY CARD */}
         <div className="settings-profile-card">
           <div className="settings-avatar-wrap">
-            <img src="/avatar.svg" alt={formState.name} className="settings-avatar-img" />
+            <img
+              src={user?.avatar || '/avatar.svg'}
+              alt={formState.name || 'Player avatar'}
+              className="settings-avatar-img"
+            />
           </div>
 
-          <h2 className="settings-player-name">{formState.name}</h2>
-          <div className="settings-player-tag">{formState.tag}</div>
+          <h2 className="settings-player-name">{user?.name || formState.name}</h2>
+          <div className="settings-player-tag">{user?.tag || formState.tag}</div>
+          <div className="settings-player-tag">{user?.email || ''}</div>
 
           <div className="settings-badge-row">
-            <span className="badge badge-format">{formState.preferredPosition}</span>
-            <span className="badge badge-skill">{formState.skillLevel}</span>
+            <span className="badge badge-format">
+              {user?.preferredPosition || formState.preferredPosition}
+            </span>
+            <span className="badge badge-skill">
+              {user?.skillLevel || formState.skillLevel}
+            </span>
           </div>
 
           <div className="settings-city-text">
             <CIcon icon={cilLocationPin} className="settings-pin-icon" />
-            <span>{formState.city}, India</span>
+            <span>{user?.city || formState.city}, India</span>
           </div>
 
           <div className="settings-stats-grid">
             <div className="settings-stat-item">
-              <span className="settings-stat-value">{user.matchesPlayed || 16}</span>
+              <span className="settings-stat-value">{user?.matchesPlayed ?? 0}</span>
               <span className="settings-stat-label">Matches Played</span>
             </div>
 
             <div className="settings-stat-item">
-              <span className="settings-stat-value">{user.matchesOrganized || 3}</span>
+              <span className="settings-stat-value">{user?.matchesOrganized ?? 0}</span>
               <span className="settings-stat-label">Hosted</span>
             </div>
 
             <div className="settings-stat-item">
-              <span className="settings-stat-value flex items-center justify-center gap-1">
-                <CIcon icon={cilStar} className="settings-star-icon" />
-                {user.rating || 4.8}
-              </span>
-              <span className="settings-stat-label">Fair Play</span>
+              <span className="settings-stat-value">{user?.skillLevel || 'Player'}</span>
+              <span className="settings-stat-label">Skill Tier</span>
             </div>
           </div>
         </div>
@@ -128,8 +169,21 @@ const Settings = () => {
                 className="form-input"
                 value={formState.tag}
                 onChange={(e) => setFormState({ ...formState, tag: e.target.value })}
+                required
               />
             </div>
+          </div>
+
+          <div className="form-field-group">
+            <label className="form-label">Email Address</label>
+            <input
+              type="email"
+              className="form-input"
+              value={user?.email || ''}
+              disabled
+              readOnly
+            />
+            <span className="form-hint">Account email used for sign in</span>
           </div>
 
           <div className="form-grid-2">
@@ -187,6 +241,7 @@ const Settings = () => {
                 className="form-input"
                 value={formState.phone}
                 onChange={(e) => setFormState({ ...formState, phone: e.target.value })}
+                placeholder="+91 98765 43210"
               />
               <span className="form-hint">Used only for match squad coordination</span>
             </div>
@@ -198,6 +253,7 @@ const Settings = () => {
               className="form-textarea"
               value={formState.bio}
               onChange={(e) => setFormState({ ...formState, bio: e.target.value })}
+              placeholder="Tell teammates about your playing style and turf availability..."
               rows="3"
             />
           </div>
@@ -227,12 +283,36 @@ const Settings = () => {
             </label>
           </div>
 
-          <button type="submit" className="btn-submit-match">
+          <button type="submit" className="btn-submit-match" disabled={isSaving}>
             <CIcon icon={cilCheck} style={{ width: '16px', height: '16px' }} />
-            Save Profile Changes
+            <span>{isSaving ? 'Saving Changes...' : 'Save Profile Changes'}</span>
           </button>
         </form>
       </div>
+    </>
+  )
+}
+
+const Settings = () => {
+  const { user, updateProfile } = useAuth()
+
+  return (
+    <div className="app-page-container">
+      {/* HEADER SECTION */}
+      <div className="page-header-row">
+        <div>
+          <h1 className="page-main-title">Profile &amp; Settings</h1>
+          <p className="page-main-subtitle">
+            Manage your footballer bio, playing position, and squad communication preferences.
+          </p>
+        </div>
+      </div>
+
+      <SettingsProfileForm
+        key={user?.id || 'authenticated-user'}
+        user={user}
+        onUpdateProfile={updateProfile}
+      />
     </div>
   )
 }

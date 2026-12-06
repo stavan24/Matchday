@@ -549,6 +549,38 @@ p {
   box-shadow: 0 0 0 2px var(--md-accent-tint);
 }
 
+.navbar-auth-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.navbar-user-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--md-text);
+  max-width: 120px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.navbar-auth-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--md-accent-text);
+  text-decoration: none;
+  padding: 5px 10px;
+  border-radius: 7px;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.navbar-auth-link:hover {
+  background: var(--md-accent-tint);
+  color: var(--md-accent-text);
+}
+
 /* ==========================================================================
    RESPONSIVE SHELL
    ========================================================================== */

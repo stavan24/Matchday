@@ -1,6 +1,33 @@
 const DEFAULT_API_BASE_URL = 'http://localhost:5000'
+const AUTH_TOKEN_KEY = 'matchday_token'
 
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || DEFAULT_API_BASE_URL).replace(/\/+$/, '')
+
+export const getAuthToken = () => {
+  try {
+    if (typeof localStorage === 'undefined') return null
+    return localStorage.getItem(AUTH_TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+export const setAuthToken = (token) => {
+  try {
+    if (typeof localStorage === 'undefined') return
+    if (token) {
+      localStorage.setItem(AUTH_TOKEN_KEY, token)
+    } else {
+      localStorage.removeItem(AUTH_TOKEN_KEY)
+    }
+  } catch {
+    // localStorage unavailable
+  }
+}
+
+export const clearAuthToken = () => {
+  setAuthToken(null)
+}
 
 const buildQueryString = (params = {}) => {
   const searchParams = new URLSearchParams()
@@ -16,18 +43,29 @@ const buildQueryString = (params = {}) => {
   return qs ? `?${qs}` : ''
 }
 
-const requestJson = async (path, options = {}) => {
+export const requestJson = async (path, options = {}) => {
   const url = `${API_BASE_URL}${path}`
+  const { auth = true, token: explicitToken, headers = {}, ...fetchOptions } = options
+
+  const requestHeaders = {
+    Accept: 'application/json',
+    ...headers,
+  }
+
+  if (auth) {
+    const token = explicitToken || getAuthToken()
+    if (token) {
+      requestHeaders.Authorization = `Bearer ${token}`
+    }
+  }
+
   let response
 
   try {
     response = await fetch(url, {
       method: 'GET',
-      ...options,
-      headers: {
-        Accept: 'application/json',
-        ...(options.headers || {}),
-      },
+      ...fetchOptions,
+      headers: requestHeaders,
     })
   } catch (err) {
     if (err.name === 'AbortError') {
@@ -59,6 +97,30 @@ const requestJson = async (path, options = {}) => {
   return payload
 }
 
+export const postJson = (path, body, options = {}) => {
+  return requestJson(path, {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+    body: JSON.stringify(body ?? {}),
+  })
+}
+
+export const putJson = (path, body, options = {}) => {
+  return requestJson(path, {
+    ...options,
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+    body: JSON.stringify(body ?? {}),
+  })
+}
+
 export const getMatches = (params = {}, options = {}) => {
   const queryString = buildQueryString(params)
   return requestJson(`/api/matches${queryString}`, options)
@@ -75,4 +137,4 @@ export const getHealth = (options = {}) => {
   return requestJson('/api/health', options)
 }
 
-export { API_BASE_URL }
+export { API_BASE_URL, AUTH_TOKEN_KEY }
