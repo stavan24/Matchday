@@ -78,6 +78,16 @@ const protect = async (req, res, next) => {
       })
     }
 
+    const tokenVersion = decoded.tokenVersion ?? 0
+    const currentVersion = user.tokenVersion ?? 0
+    if (tokenVersion !== currentVersion) {
+      return res.status(401).json({
+        success: false,
+        error: 'TokenRevoked',
+        message: 'Session has been signed out. Please sign in again.',
+      })
+    }
+
     req.user = user
     return next()
   } catch (err) {
@@ -85,6 +95,39 @@ const protect = async (req, res, next) => {
   }
 }
 
+/**
+ * Optional auth middleware: attaches req.user if a valid Bearer JWT is provided,
+ * otherwise proceeds anonymously without failing.
+ */
+const attachOptionalUser = async (req, _res, next) => {
+  try {
+    const authHeader = req.headers.authorization || ''
+    if (!authHeader.startsWith('Bearer ')) {
+      return next()
+    }
+
+    const token = authHeader.slice(7).trim()
+    const jwtSecret = process.env.JWT_SECRET
+    if (!token || !jwtSecret || jwtSecret.trim() === '' || mongoose.connection.readyState !== 1) {
+      return next()
+    }
+
+    const decoded = jwt.verify(token, jwtSecret)
+    if (!decoded || !decoded.userId || !mongoose.isValidObjectId(decoded.userId)) {
+      return next()
+    }
+
+    const user = await User.findById(decoded.userId)
+    if (user && (decoded.tokenVersion ?? 0) === (user.tokenVersion ?? 0)) {
+      req.user = user
+    }
+    return next()
+  } catch {
+    return next()
+  }
+}
+
 module.exports = {
   protect,
+  attachOptionalUser,
 }

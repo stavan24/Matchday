@@ -215,27 +215,45 @@ const MatchDetailsModal = ({
               {/* ORGANIZER PROFILE */}
               <div className="match-modal-section">
                 <h4 className="section-heading">Match Host</h4>
-                <div className="organizer-card">
-                  <img
-                    src={match.organizer?.avatar || '/avatar.svg'}
-                    alt={match.organizer?.name}
-                    className="organizer-avatar"
-                  />
-                  <div className="organizer-info">
-                    <div className="organizer-name-row">
-                      <span className="organizer-name">{match.organizer?.name}</span>
-                      <span className="organizer-badge">{match.organizer?.role || 'Host'}</span>
-                    </div>
-                    <div className="organizer-stats">
-                      <span className="organizer-rating">
-                        <CIcon icon={cilStar} className="star-icon" />
-                        {match.organizer?.rating || '4.8'}
-                      </span>
-                      <span className="stat-separator">•</span>
-                      <span>{match.organizer?.matchesHosted ?? 0} matches hosted</span>
-                    </div>
-                  </div>
-                </div>
+                {(() => {
+                  const organizerProfileId = match.organizerId || match.organizer?.id
+                  const organizerContent = (
+                    <>
+                      <img
+                        src={match.organizer?.avatar || '/avatar.svg'}
+                        alt={match.organizer?.name}
+                        className="organizer-avatar"
+                      />
+                      <div className="organizer-info">
+                        <div className="organizer-name-row">
+                          <span className="organizer-name">{match.organizer?.name}</span>
+                          <span className="organizer-badge">{match.organizer?.role || 'Host'}</span>
+                        </div>
+                        <div className="organizer-stats">
+                          <span className="organizer-rating">
+                            <CIcon icon={cilStar} className="star-icon" />
+                            {match.organizer?.rating || '4.8'}
+                          </span>
+                          <span className="stat-separator">•</span>
+                          <span>{match.organizer?.matchesHosted ?? 0} matches hosted</span>
+                        </div>
+                      </div>
+                    </>
+                  )
+
+                  return organizerProfileId ? (
+                    <Link
+                      to={`/players/${organizerProfileId}`}
+                      onClick={onClose}
+                      className="organizer-card organizer-card-link"
+                      title={`View ${match.organizer?.name || 'Host'}'s profile`}
+                    >
+                      {organizerContent}
+                    </Link>
+                  ) : (
+                    <div className="organizer-card">{organizerContent}</div>
+                  )
+                })()}
               </div>
 
               {/* REGISTERED SQUAD */}
@@ -247,15 +265,33 @@ const MatchDetailsModal = ({
                 </div>
 
                 <div className="squad-grid">
-                  {(match.players || []).map((player, idx) => (
-                    <div key={player.id || idx} className="player-chip">
-                      <span className="player-num">#{player.number || idx + 1}</span>
-                      <div className="player-meta">
-                        <span className="player-name">{player.name}</span>
-                        <span className="player-pos">{player.position || 'Player'}</span>
+                  {(match.players || []).map((player, idx) => {
+                    const chipContent = (
+                      <>
+                        <span className="player-num">#{player.number || idx + 1}</span>
+                        <div className="player-meta">
+                          <span className="player-name">{player.name}</span>
+                          <span className="player-pos">{player.position || 'Player'}</span>
+                        </div>
+                      </>
+                    )
+
+                    return player.userId ? (
+                      <Link
+                        key={player.id || idx}
+                        to={`/players/${player.userId}`}
+                        onClick={onClose}
+                        className="player-chip player-chip-link"
+                        title={`View ${player.name}'s profile`}
+                      >
+                        {chipContent}
+                      </Link>
+                    ) : (
+                      <div key={player.id || idx} className="player-chip">
+                        {chipContent}
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
 
                   {Array.from({ length: Math.max(0, match.availableSlots) }).map((_, idx) => (
                     <div key={`open_${idx}`} className="player-chip open-slot-chip">

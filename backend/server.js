@@ -6,6 +6,8 @@ const { connectDB } = require('./config/db')
 const healthRoutes = require('./routes/healthRoutes')
 const matchRoutes = require('./routes/matchRoutes')
 const authRoutes = require('./routes/authRoutes')
+const userRoutes = require('./routes/userRoutes')
+const notificationRoutes = require('./routes/notificationRoutes')
 const notFound = require('./middleware/notFound')
 const errorHandler = require('./middleware/errorHandler')
 
@@ -77,6 +79,12 @@ app.use('/api/matches', matchRoutes)
 
 // Authentication APIs
 app.use('/api/auth', authRoutes)
+
+// Public Player Profile APIs
+app.use('/api/users', userRoutes)
+
+// Notification APIs
+app.use('/api/notifications', notificationRoutes)
 
 // ============================================================================
 // ERROR HANDLING MIDDLEWARE

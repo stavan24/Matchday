@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import CIcon from '@coreui/icons-react'
 import {
   cilUser,
@@ -306,6 +307,10 @@ const Settings = () => {
             Manage your footballer bio, playing position, and squad communication preferences.
           </p>
         </div>
+
+        <Link to="/profile" className="btn-modal-cancel profile-action-link">
+          View Player Profile
+        </Link>
       </div>
 
       <SettingsProfileForm

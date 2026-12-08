@@ -97,10 +97,10 @@ export const requestJson = async (path, options = {}) => {
   return payload
 }
 
-export const postJson = (path, body, options = {}) => {
+const sendJson = (method, path, body, options = {}) => {
   return requestJson(path, {
     ...options,
-    method: 'POST',
+    method,
     headers: {
       'Content-Type': 'application/json',
       ...(options.headers || {}),
@@ -109,15 +109,22 @@ export const postJson = (path, body, options = {}) => {
   })
 }
 
+export const postJson = (path, body, options = {}) => {
+  return sendJson('POST', path, body, options)
+}
+
 export const putJson = (path, body, options = {}) => {
+  return sendJson('PUT', path, body, options)
+}
+
+export const patchJson = (path, body = {}, options = {}) => {
+  return sendJson('PATCH', path, body, options)
+}
+
+export const deleteRequest = (path, options = {}) => {
   return requestJson(path, {
     ...options,
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-    body: JSON.stringify(body ?? {}),
+    method: 'DELETE',
   })
 }
 
@@ -160,6 +167,95 @@ export const joinMatchRequest = (matchId, options = {}) => {
 
 export const leaveMatchRequest = (matchId, options = {}) => {
   return postJson(`/api/matches/${encodeURIComponent(matchId)}/leave`, {}, {
+    ...options,
+    auth: true,
+  })
+}
+
+export const getPublicUserProfile = (userId, options = {}) => {
+  return requestJson(`/api/users/${encodeURIComponent(userId)}`, options)
+}
+
+export const cancelMatchRequest = (matchId, options = {}) => {
+  return postJson(`/api/matches/${encodeURIComponent(matchId)}/cancel`, {}, {
+    ...options,
+    auth: true,
+  })
+}
+
+export const getNotificationsRequest = (params = {}, options = {}) => {
+  const queryString = buildQueryString(params)
+  return requestJson(`/api/notifications${queryString}`, {
+    ...options,
+    auth: true,
+  })
+}
+
+export const getUnreadNotificationCountRequest = (options = {}) => {
+  return requestJson('/api/notifications/unread-count', {
+    ...options,
+    auth: true,
+  })
+}
+
+export const markNotificationReadRequest = (notificationId, options = {}) => {
+  return patchJson(`/api/notifications/${encodeURIComponent(notificationId)}/read`, {}, {
+    ...options,
+    auth: true,
+  })
+}
+
+export const markAllNotificationsReadRequest = (options = {}) => {
+  return patchJson('/api/notifications/read-all', {}, {
+    ...options,
+    auth: true,
+  })
+}
+
+export const deleteNotificationRequest = (notificationId, options = {}) => {
+  return deleteRequest(`/api/notifications/${encodeURIComponent(notificationId)}`, {
+    ...options,
+    auth: true,
+  })
+}
+
+export const clearAllNotificationsRequest = (options = {}) => {
+  return deleteRequest('/api/notifications', {
+    ...options,
+    auth: true,
+  })
+}
+
+export const getPreferencesRequest = (options = {}) => {
+  return requestJson('/api/users/me/preferences', {
+    ...options,
+    auth: true,
+  })
+}
+
+export const updatePreferencesRequest = (preferencesPayload, options = {}) => {
+  return putJson('/api/users/me/preferences', preferencesPayload, {
+    ...options,
+    auth: true,
+  })
+}
+
+export const changePasswordRequest = (passwordPayload, options = {}) => {
+  return putJson('/api/auth/password', passwordPayload, {
+    ...options,
+    auth: true,
+  })
+}
+
+export const logoutAllDevicesRequest = (options = {}) => {
+  return postJson('/api/auth/logout-all', {}, {
+    ...options,
+    auth: true,
+  })
+}
+
+export const deleteAccountRequest = (password, options = {}) => {
+  return sendJson('DELETE', '/api/auth/me', { password }, {
     ...options,
     auth: true,
   })

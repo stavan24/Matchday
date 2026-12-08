@@ -93,6 +93,91 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+    preferences: {
+      notifications: {
+        enabled: { type: Boolean, default: true },
+        matchJoined: { type: Boolean, default: true },
+        matchLeft: { type: Boolean, default: true },
+        matchUpdated: { type: Boolean, default: true },
+        matchCancelled: { type: Boolean, default: true },
+        joinSuccess: { type: Boolean, default: true },
+        badge: { type: Boolean, default: true },
+        sound: { type: Boolean, default: false },
+      },
+      appearance: {
+        theme: {
+          type: String,
+          enum: {
+            values: ['light', 'dark', 'system'],
+            message: '{VALUE} is not a valid theme option',
+          },
+          default: 'light',
+        },
+      },
+      privacy: {
+        profileVisibility: {
+          type: String,
+          enum: {
+            values: ['public', 'players', 'private'],
+            message: '{VALUE} is not a valid profile visibility setting',
+          },
+          default: 'public',
+        },
+      },
+      matchPreferences: {
+        preferredPosition: {
+          type: String,
+          enum: {
+            values: ['Forward', 'Midfielder', 'Defender', 'Goalkeeper'],
+            message: '{VALUE} is not a valid playing position',
+          },
+          default: 'Midfielder',
+        },
+        skillLevel: {
+          type: String,
+          enum: {
+            values: ['Beginner', 'Intermediate', 'Advanced'],
+            message: '{VALUE} is not a valid skill level',
+          },
+          default: 'Intermediate',
+        },
+        preferredFormat: {
+          type: String,
+          enum: {
+            values: ['5v5', '7v7', '11v11'],
+            message: '{VALUE} is not a valid match format',
+          },
+          default: '5v5',
+        },
+        city: {
+          type: String,
+          enum: {
+            values: ['Thane', 'Mumbai', 'Navi Mumbai'],
+            message: '{VALUE} is not a supported city',
+          },
+          default: 'Thane',
+        },
+      },
+      general: {
+        language: {
+          type: String,
+          enum: ['en'],
+          default: 'en',
+        },
+        timeFormat: {
+          type: String,
+          enum: {
+            values: ['12h', '24h'],
+            message: '{VALUE} is not a valid time format',
+          },
+          default: '12h',
+        },
+      },
+    },
   },
   {
     timestamps: true,
@@ -101,6 +186,7 @@ const userSchema = new mongoose.Schema(
       transform: (_doc, ret) => {
         delete ret.__v
         delete ret.passwordHash
+        delete ret.tokenVersion
         return ret
       },
     },

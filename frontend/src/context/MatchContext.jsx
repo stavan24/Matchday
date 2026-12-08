@@ -7,6 +7,7 @@ import {
   getMatchById,
   getMyMatchesRequest,
   createMatchRequest,
+  cancelMatchRequest,
   joinMatchRequest,
   leaveMatchRequest,
 } from '../services/api'
@@ -33,33 +34,6 @@ const INITIAL_USER = {
   rating: 4.8,
   notifications: true,
 }
-
-const INITIAL_NOTIFICATIONS = [
-  {
-    id: 'n1',
-    title: 'Match Slot Reserved',
-    message: 'You have joined Weekend Morning 7v7 Classic in Bandra.',
-    time: '20m ago',
-    read: false,
-    type: 'success',
-  },
-  {
-    id: 'n2',
-    title: 'Match Nearby in Thane',
-    message: 'Friday Night 5v5 Turf Battle has 2 slots left.',
-    time: '1h ago',
-    read: false,
-    type: 'info',
-  },
-  {
-    id: 'n3',
-    title: 'Kickoff Alert',
-    message: 'Reminder: Match at Urban Sports Arena starts tomorrow at 7:00 AM.',
-    time: '3h ago',
-    read: true,
-    type: 'alert',
-  },
-]
 
 const normalizeQueryParams = (params = {}) => {
   const clean = {}
@@ -275,9 +249,6 @@ export const MatchProvider = ({ children }) => {
 
   const user = authUser || mockUser
 
-  // Notifications state
-  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS)
-
   // Lightweight Toast System
   const [toast, setToast] = useState(null)
 
@@ -287,14 +258,6 @@ export const MatchProvider = ({ children }) => {
       setToast(null)
     }, 3200)
   }, [])
-
-  const markAllNotificationsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
-  }
-
-  const clearNotifications = () => {
-    setNotifications([])
-  }
 
   const resetToDemoData = () => {
     try {
@@ -372,17 +335,6 @@ export const MatchProvider = ({ children }) => {
 
     if (actionTaken === 'join') {
       showToast(`Reserved slot for ${targetMatchTitle}!`, 'success')
-      setNotifications((prev) => [
-        {
-          id: `n_${Date.now()}`,
-          title: 'Match Slot Reserved',
-          message: `You joined "${targetMatchTitle}". See you on the pitch!`,
-          time: 'Just now',
-          read: false,
-          type: 'success',
-        },
-        ...prev,
-      ])
     } else if (actionTaken === 'leave') {
       showToast(`Left ${targetMatchTitle}. Slot opened up.`, 'info')
     }
@@ -492,6 +444,7 @@ export const MatchProvider = ({ children }) => {
         }
 
         getCurrentUser().catch(() => {})
+        window.dispatchEvent(new CustomEvent('matchday:notifications-dirty'))
 
         if (action === 'join') {
           showToast(`Reserved slot for ${normalized?.title || 'match'}!`, 'success')
@@ -525,6 +478,45 @@ export const MatchProvider = ({ children }) => {
     [mutateMatchParticipation]
   )
 
+  const cancelApiMatch = useCallback(
+    async (matchId) => {
+      if (!matchId || inFlightMatchIdsRef.current.has(matchId)) return null
+      inFlightMatchIdsRef.current.add(matchId)
+      setMatchActionLoading(true)
+
+      try {
+        const response = await cancelMatchRequest(matchId)
+        const rawUpdated = response?.data
+        const normalized = normalizeMatch(rawUpdated, currentUserId)
+
+        if (rawUpdated && normalized) {
+          setRawApiMatches((prev) =>
+            prev.map((m) => ((m.id || m._id) === normalized.id ? rawUpdated : m))
+          )
+          setRawMyMatches((prev) =>
+            prev.map((m) => ((m.id || m._id) === normalized.id ? rawUpdated : m))
+          )
+          setSelectedMatch((prev) => (prev?.id === normalized.id ? normalized : prev))
+        }
+
+        window.dispatchEvent(new CustomEvent('matchday:notifications-dirty'))
+        showToast(`Match "${normalized?.title || 'match'}" cancelled.`, 'info')
+        return normalized
+      } catch (err) {
+        if (err.status === 401) {
+          expireSession(err.message || 'Your session expired. Please sign in again.')
+        }
+        throw err
+      } finally {
+        inFlightMatchIdsRef.current.delete(matchId)
+        if (isMountedRef.current) {
+          setMatchActionLoading(inFlightMatchIdsRef.current.size > 0)
+        }
+      }
+    },
+    [currentUserId, expireSession, showToast]
+  )
+
   const cancelMatch = (matchId) => {
     setMatches((prev) => prev.filter((m) => m.id !== matchId))
     if (selectedMatch?.id === matchId) {
@@ -554,6 +546,7 @@ export const MatchProvider = ({ children }) => {
         fetchMyMatches,
         joinMatch,
         leaveMatch,
+        cancelApiMatch,
         matchActionLoading,
         matches,
         user,
@@ -567,9 +560,6 @@ export const MatchProvider = ({ children }) => {
         createMatch,
         cancelMatch,
         updateUser,
-        notifications,
-        markAllNotificationsRead,
-        clearNotifications,
         toast,
         setToast,
         showToast,

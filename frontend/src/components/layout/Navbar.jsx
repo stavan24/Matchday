@@ -2,10 +2,20 @@ import { useState, useRef, useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { CNavbar, CContainer, CAvatar } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
-import { cilSearch, cilBell, cilSun, cilMoon, cilAccountLogout } from '@coreui/icons'
+import {
+  cilSearch,
+  cilBell,
+  cilSun,
+  cilMoon,
+  cilAccountLogout,
+  cilUser,
+  cilSettings,
+  cilChevronBottom,
+} from '@coreui/icons'
 import { useMatches } from '../../context/useMatches'
 import { useTheme } from '../../context/useTheme'
 import { useAuth } from '../../context/useAuth'
+import { useNotifications } from '../../context/useNotifications'
 
 const PAGE_TITLES = {
   '/': 'Dashboard',
@@ -14,6 +24,8 @@ const PAGE_TITLES = {
   '/my-matches': 'My Matches',
   '/calendar': 'Match Calendar',
   '/settings': 'Settings',
+  '/profile': 'My Profile',
+  '/notifications': 'Notifications',
   '/login': 'Sign In',
   '/register': 'Create Account',
 }
@@ -21,13 +33,16 @@ const PAGE_TITLES = {
 const Navbar = () => {
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
   const searchContainerRef = useRef(null)
   const searchInputRef = useRef(null)
+  const userMenuRef = useRef(null)
   const location = useLocation()
   const navigate = useNavigate()
   const { setSearchFilter } = useMatches()
-  const { theme, toggleTheme } = useTheme()
+  const { resolvedTheme, toggleTheme } = useTheme()
   const { user, isAuthenticated, authLoading, logout } = useAuth()
+  const { unreadCount, badgeEnabled } = useNotifications()
 
   const currentTitle = PAGE_TITLES[location.pathname] || 'MatchDay'
 
@@ -48,6 +63,28 @@ const Navbar = () => {
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [searchOpen, searchQuery])
+
+  useEffect(() => {
+    if (!userMenuOpen) return
+    const handleOutsideOrEsc = (e) => {
+      if (e.type === 'keydown' && e.key === 'Escape') {
+        setUserMenuOpen(false)
+      } else if (
+        e.type === 'mousedown' &&
+        userMenuRef.current &&
+        !userMenuRef.current.contains(e.target)
+      ) {
+        setUserMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleOutsideOrEsc)
+    document.addEventListener('keydown', handleOutsideOrEsc)
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideOrEsc)
+      document.removeEventListener('keydown', handleOutsideOrEsc)
+    }
+  }, [userMenuOpen])
 
   const handleSearch = () => {
     const query = searchQuery.trim()
@@ -112,55 +149,128 @@ const Navbar = () => {
             type="button"
             className="navbar-icon-btn theme-toggle-btn"
             onClick={toggleTheme}
-            aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-            title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+            aria-label={resolvedTheme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+            title={resolvedTheme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
           >
-            <CIcon icon={theme === 'light' ? cilMoon : cilSun} />
+            <CIcon icon={resolvedTheme === 'light' ? cilMoon : cilSun} />
           </button>
 
           {/* NOTIFICATIONS */}
           <button
             type="button"
             className="navbar-icon-btn notification-btn"
-            aria-label="Notifications"
-            title="Notifications"
+            aria-label={
+              isAuthenticated && badgeEnabled && unreadCount > 0
+                ? `Notifications (${unreadCount} unread)`
+                : 'Notifications'
+            }
+            title={
+              isAuthenticated && badgeEnabled && unreadCount > 0
+                ? `Notifications (${unreadCount} unread)`
+                : 'Notifications'
+            }
+            onClick={() => navigate('/notifications')}
           >
             <CIcon icon={cilBell} />
-            <span className="notification-dot" />
+            {isAuthenticated && badgeEnabled && unreadCount > 0 && (
+              <span className="notification-count-badge">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
           </button>
 
           <span className="navbar-divider" aria-hidden="true" />
 
-          {/* AUTH STATUS & PROFILE */}
-          {!authLoading && (
-            isAuthenticated ? (
-              <div className="navbar-auth-group">
-                <span className="navbar-user-name" title={user?.tag || user?.email}>
-                  {user?.name}
-                </span>
+          {/* AUTH STATUS & USER AVATAR DROPDOWN */}
+          {!authLoading &&
+            (isAuthenticated ? (
+              <div className="navbar-user-menu-wrap" ref={userMenuRef}>
                 <button
                   type="button"
-                  className="navbar-icon-btn"
-                  onClick={logout}
-                  aria-label="Sign out"
-                  title="Sign out"
+                  className="navbar-user-trigger"
+                  onClick={() => setUserMenuOpen((prev) => !prev)}
+                  aria-expanded={userMenuOpen}
+                  aria-haspopup="menu"
+                  title={user?.tag || user?.email}
                 >
-                  <CIcon icon={cilAccountLogout} />
+                  <span className="navbar-user-name">{user?.name}</span>
+                  <CAvatar
+                    className="navbar-avatar"
+                    src={user?.avatar || '/avatar.svg'}
+                    alt={user?.name || 'Player profile'}
+                  />
+                  <CIcon icon={cilChevronBottom} className="navbar-user-chevron" />
                 </button>
+
+                {userMenuOpen && (
+                  <div className="navbar-user-dropdown" role="menu">
+                    <div className="navbar-dropdown-header">
+                      <div className="navbar-dropdown-name">{user?.name}</div>
+                      <div className="navbar-dropdown-tag">{user?.tag}</div>
+                    </div>
+
+                    <Link
+                      to="/profile"
+                      role="menuitem"
+                      className="navbar-dropdown-item"
+                      onClick={() => setUserMenuOpen(false)}
+                    >
+                      <CIcon icon={cilUser} className="navbar-dropdown-icon" />
+                      <span>View Profile</span>
+                    </Link>
+
+                    <Link
+                      to="/settings"
+                      role="menuitem"
+                      className="navbar-dropdown-item"
+                      onClick={() => setUserMenuOpen(false)}
+                    >
+                      <CIcon icon={cilSettings} className="navbar-dropdown-icon" />
+                      <span>Settings</span>
+                    </Link>
+
+                    <Link
+                      to="/notifications"
+                      role="menuitem"
+                      className="navbar-dropdown-item"
+                      onClick={() => setUserMenuOpen(false)}
+                    >
+                      <CIcon icon={cilBell} className="navbar-dropdown-icon" />
+                      <span>Notifications</span>
+                      {badgeEnabled && unreadCount > 0 && (
+                        <span className="navbar-dropdown-badge">{unreadCount}</span>
+                      )}
+                    </Link>
+
+                    <div className="navbar-dropdown-divider" />
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="navbar-dropdown-item navbar-dropdown-danger"
+                      onClick={() => {
+                        setUserMenuOpen(false)
+                        logout()
+                      }}
+                    >
+                      <CIcon icon={cilAccountLogout} className="navbar-dropdown-icon" />
+                      <span>Logout</span>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
-              <Link to="/login" className="navbar-auth-link">
-                Sign in
-              </Link>
-            )
-          )}
-
-          {/* PROFILE AVATAR */}
-          <CAvatar
-            className="navbar-avatar"
-            src={user?.avatar || '/avatar.svg'}
-            alt={user?.name || 'Player profile'}
-          />
+              <div className="navbar-auth-group">
+                <Link to="/login" className="navbar-auth-link">
+                  Sign in
+                </Link>
+                <CAvatar
+                  className="navbar-avatar"
+                  src="/avatar.svg"
+                  alt="Guest profile"
+                />
+              </div>
+            ))}
         </div>
       </CContainer>
     </CNavbar>

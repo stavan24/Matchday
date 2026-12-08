@@ -1,6 +1,8 @@
 const mongoose = require('mongoose')
 const User = require('../models/User')
 const Match = require('../models/Match')
+const Notification = require('../models/Notification')
+const { buildSafePreferences } = require('../utils/userPreferences')
 
 const VALID_LOCATIONS = ['Thane', 'Mumbai', 'Navi Mumbai']
 const VALID_FORMATS = ['5v5', '7v7', '11v11']
@@ -489,6 +491,69 @@ const sendParticipationFailure = (res, result) => {
   })
 }
 
+const NOTIFICATION_TYPE_TO_PREF_KEY = {
+  MATCH_JOINED: 'matchJoined',
+  MATCH_LEFT: 'matchLeft',
+  MATCH_UPDATED: 'matchUpdated',
+  MATCH_CANCELLED: 'matchCancelled',
+  JOIN_SUCCESS: 'joinSuccess',
+}
+
+const isNotificationAllowedForUser = (userDoc, type) => {
+  const prefs = buildSafePreferences(userDoc).notifications
+  if (!prefs.enabled) return false
+  const prefKey = NOTIFICATION_TYPE_TO_PREF_KEY[type]
+  if (prefKey && prefs[prefKey] === false) return false
+  return true
+}
+
+const upsertNotificationsInTransaction = async (entries, session) => {
+  if (!Array.isArray(entries) || entries.length === 0) return
+
+  const recipientIds = [
+    ...new Set(entries.map((entry) => entry?.recipient && String(entry.recipient)).filter(Boolean)),
+  ]
+  if (recipientIds.length === 0) return
+
+  const recipientUsers = await User.find({ _id: { $in: recipientIds } })
+    .select('notifications preferences.notifications')
+    .session(session)
+    .lean()
+
+  const userMap = new Map(recipientUsers.map((u) => [String(u._id), u]))
+
+  for (const entry of entries) {
+    if (!entry?.recipient || !entry?.eventKey) continue
+    const recipientUser = userMap.get(String(entry.recipient))
+    if (!recipientUser || !isNotificationAllowedForUser(recipientUser, entry.type)) {
+      continue
+    }
+
+    const safeTitle = String(entry.title || 'Match Notification').slice(0, 120)
+    const safeMessage = String(entry.message || '').slice(0, 400)
+
+    await Notification.updateOne(
+      {
+        recipient: entry.recipient,
+        eventKey: entry.eventKey,
+      },
+      {
+        $setOnInsert: {
+          recipient: entry.recipient,
+          actor: entry.actor || null,
+          type: entry.type,
+          title: safeTitle,
+          message: safeMessage,
+          match: entry.match || null,
+          isRead: false,
+          eventKey: entry.eventKey,
+        },
+      },
+      { upsert: true, session }
+    )
+  }
+}
+
 const ensureMatchAccessRequest = (req, res) => {
   if (mongoose.connection.readyState !== 1) {
     res.status(503).json({
@@ -557,6 +622,7 @@ const joinMatch = async (req, res, next) => {
 
     const { id } = req.params
     const now = new Date()
+    const operationId = new mongoose.Types.ObjectId().toString()
     let txResult = null
 
     session = await mongoose.startSession()
@@ -564,7 +630,7 @@ const joinMatch = async (req, res, next) => {
       txResult = null
 
       const existing = await Match.findById(id)
-        .select('status kickoffAt organizerId players.userId players.number registeredPlayers totalCapacity availableSlots')
+        .select('title status kickoffAt organizerId players.userId players.number registeredPlayers totalCapacity availableSlots')
         .session(session)
         .lean()
 
@@ -679,6 +745,30 @@ const joinMatch = async (req, res, next) => {
         throw missingUserError
       }
 
+      await upsertNotificationsInTransaction(
+        [
+          {
+            recipient: existing.organizerId,
+            actor: req.user._id,
+            type: 'MATCH_JOINED',
+            title: 'New Player Joined Your Match',
+            message: `${req.user.name} joined "${existing.title}".`,
+            match: id,
+            eventKey: `MATCH_JOINED:${id}:${existing.organizerId}:${operationId}`,
+          },
+          {
+            recipient: req.user._id,
+            actor: req.user._id,
+            type: 'JOIN_SUCCESS',
+            title: 'Match Slot Reserved',
+            message: `You joined "${existing.title}". See you on the pitch!`,
+            match: id,
+            eventKey: `JOIN_SUCCESS:${id}:${req.user._id}:${operationId}`,
+          },
+        ],
+        session
+      )
+
       txResult = { ok: true }
     })
 
@@ -715,6 +805,7 @@ const leaveMatch = async (req, res, next) => {
 
     const { id } = req.params
     const now = new Date()
+    const operationId = new mongoose.Types.ObjectId().toString()
     let txResult = null
 
     session = await mongoose.startSession()
@@ -787,6 +878,23 @@ const leaveMatch = async (req, res, next) => {
         { new: true, session }
       )
 
+      if (String(updatedMatch.organizerId) !== String(req.user._id)) {
+        await upsertNotificationsInTransaction(
+          [
+            {
+              recipient: updatedMatch.organizerId,
+              actor: req.user._id,
+              type: 'MATCH_LEFT',
+              title: 'Player Left Your Match',
+              message: `${req.user.name} left "${updatedMatch.title}".`,
+              match: id,
+              eventKey: `MATCH_LEFT:${id}:${updatedMatch.organizerId}:${operationId}`,
+            },
+          ],
+          session
+        )
+      }
+
       txResult = { ok: true }
     })
 
@@ -812,11 +920,435 @@ const leaveMatch = async (req, res, next) => {
   }
 }
 
+/**
+ * PUT/PATCH /api/matches/:id
+ * Allow the match organizer to update match details and notify existing participants.
+ */
+const updateMatch = async (req, res, next) => {
+  let session = null
+  try {
+    if (!ensureMatchAccessRequest(req, res)) return
+
+    const { id } = req.params
+    const now = new Date()
+    const operationId = new mongoose.Types.ObjectId().toString()
+    let txResult = null
+
+    session = await mongoose.startSession()
+    await session.withTransaction(async () => {
+      txResult = null
+
+      const existing = await Match.findById(id)
+        .select(
+          'title status kickoffAt organizerId players.userId registeredPlayers totalCapacity availableSlots'
+        )
+        .session(session)
+        .lean()
+
+      if (!existing) {
+        txResult = { ok: false, status: 404, error: 'NotFound', message: 'Match not found.' }
+        return
+      }
+
+      if (String(existing.organizerId) !== String(req.user._id)) {
+        txResult = {
+          ok: false,
+          status: 403,
+          error: 'Forbidden',
+          message: 'Only the match organizer can update this match.',
+        }
+        return
+      }
+
+      if (existing.status !== 'upcoming' || !existing.kickoffAt || new Date(existing.kickoffAt) <= now) {
+        txResult = {
+          ok: false,
+          status: 400,
+          error: 'ValidationError',
+          message: 'Only upcoming matches can be updated.',
+        }
+        return
+      }
+
+      const {
+        title,
+        venue,
+        address,
+        location,
+        kickoffAt,
+        time,
+        duration,
+        format,
+        skill,
+        totalCapacity,
+        fee,
+        priceValue,
+        description,
+        rules,
+        instructions,
+        amenities,
+      } = req.body || {}
+
+      const updates = {}
+      const errors = []
+
+      if (title !== undefined) {
+        const t = typeof title === 'string' ? title.trim() : ''
+        if (!t || t.length < 5 || t.length > 120) {
+          errors.push('Title must be between 5 and 120 characters.')
+        } else {
+          updates.title = t
+        }
+      }
+
+      if (venue !== undefined) {
+        const v = typeof venue === 'string' ? venue.trim() : ''
+        if (!v || v.length > 120) {
+          errors.push('Venue must be between 1 and 120 characters.')
+        } else {
+          updates.venue = v
+        }
+      }
+
+      if (address !== undefined) {
+        const a = typeof address === 'string' ? address.trim() : ''
+        if (!a || a.length > 250) {
+          errors.push('Address must be between 1 and 250 characters.')
+        } else {
+          updates.address = a
+        }
+      }
+
+      if (location !== undefined) {
+        if (!VALID_LOCATIONS.includes(location)) {
+          errors.push(`Location must be one of: ${VALID_LOCATIONS.join(', ')}.`)
+        } else {
+          updates.location = location
+        }
+      }
+
+      if (kickoffAt !== undefined) {
+        const parsedKickoff = new Date(kickoffAt)
+        if (Number.isNaN(parsedKickoff.getTime()) || parsedKickoff.getTime() <= now.getTime()) {
+          errors.push('Kickoff date and time must be a valid future date.')
+        } else {
+          updates.kickoffAt = parsedKickoff
+        }
+      }
+
+      if (time !== undefined) {
+        updates.time = typeof time === 'string' ? time.trim() : ''
+      }
+
+      if (duration !== undefined) {
+        const d = typeof duration === 'string' ? duration.trim() : ''
+        if (!d || d.length > 40) {
+          errors.push('Duration must be a valid string up to 40 characters.')
+        } else {
+          updates.duration = d
+        }
+      }
+
+      if (format !== undefined) {
+        if (!VALID_FORMATS.includes(format)) {
+          errors.push(`Format must be one of: ${VALID_FORMATS.join(', ')}.`)
+        } else {
+          updates.format = format
+        }
+      }
+
+      if (skill !== undefined) {
+        if (!VALID_SKILLS.includes(skill)) {
+          errors.push(`Skill must be one of: ${VALID_SKILLS.join(', ')}.`)
+        } else {
+          updates.skill = skill
+        }
+      }
+
+      if (totalCapacity !== undefined) {
+        const cap = Number(totalCapacity)
+        if (!Number.isInteger(cap) || cap < 4 || cap > 50) {
+          errors.push('Total capacity must be a whole number between 4 and 50.')
+        } else if (cap < existing.registeredPlayers) {
+          errors.push(
+            `Total capacity cannot be less than currently registered players (${existing.registeredPlayers}).`
+          )
+        } else {
+          updates.totalCapacity = cap
+          updates.availableSlots = cap - existing.registeredPlayers
+        }
+      }
+
+      if (priceValue !== undefined && priceValue !== null && priceValue !== '') {
+        const numPrice = Number(priceValue)
+        if (!Number.isFinite(numPrice) || numPrice < 0) {
+          errors.push('Match fee cannot be negative.')
+        } else {
+          updates.priceValue = numPrice
+          updates.fee = numPrice === 0 ? 'Free' : `₹${numPrice} / player`
+        }
+      } else if (fee !== undefined) {
+        const rawFee = String(fee).trim()
+        if (rawFee.toLowerCase().includes('free')) {
+          updates.priceValue = 0
+          updates.fee = 'Free'
+        } else {
+          const digits = rawFee.replace(/[^0-9.]/g, '')
+          const parsedFee = digits ? Number(digits) : NaN
+          if (rawFee.startsWith('-') || !Number.isFinite(parsedFee) || parsedFee < 0) {
+            errors.push('Please provide a valid non-negative match fee.')
+          } else {
+            updates.priceValue = parsedFee
+            updates.fee = parsedFee === 0 ? 'Free' : `₹${parsedFee} / player`
+          }
+        }
+      }
+
+      if (description !== undefined) {
+        const desc = typeof description === 'string' ? description.trim() : ''
+        if (!desc || desc.length > 1000) {
+          errors.push('Description must be between 1 and 1000 characters.')
+        } else {
+          updates.description = desc
+        }
+      }
+
+      if (rules !== undefined) {
+        updates.rules = typeof rules === 'string' ? rules.trim() : ''
+      }
+
+      if (instructions !== undefined) {
+        updates.instructions = typeof instructions === 'string' ? instructions.trim() : ''
+      }
+
+      if (amenities !== undefined) {
+        if (!Array.isArray(amenities) || amenities.length > 20) {
+          errors.push('Amenities must be an array with at most 20 items.')
+        } else {
+          updates.amenities = amenities
+            .filter((item) => typeof item === 'string' && item.trim() !== '')
+            .map((item) => item.trim())
+        }
+      }
+
+      if (errors.length > 0) {
+        txResult = {
+          ok: false,
+          status: 400,
+          error: 'ValidationError',
+          message: errors.join(' '),
+        }
+        return
+      }
+
+      if (Object.keys(updates).length === 0) {
+        txResult = {
+          ok: false,
+          status: 400,
+          error: 'ValidationError',
+          message: 'Provide at least one valid match field to update.',
+        }
+        return
+      }
+
+      const updatedMatch = await Match.findByIdAndUpdate(
+        id,
+        { $set: updates },
+        { new: true, runValidators: true, session }
+      )
+
+      if (!updatedMatch) {
+        txResult = { ok: false, status: 404, error: 'NotFound', message: 'Match not found.' }
+        return
+      }
+
+      const participantIds = [
+        ...new Set(
+          (existing.players || [])
+            .map((p) => String(p.userId))
+            .filter((uid) => uid && uid !== String(req.user._id))
+        ),
+      ]
+
+      const effectiveTitle = updates.title || existing.title
+      await upsertNotificationsInTransaction(
+        participantIds.map((recipientId) => ({
+          recipient: recipientId,
+          actor: req.user._id,
+          type: 'MATCH_UPDATED',
+          title: 'Match Details Updated',
+          message: `"${effectiveTitle}" has been updated by ${req.user.name}.`,
+          match: id,
+          eventKey: `MATCH_UPDATED:${id}:${recipientId}:${operationId}`,
+        })),
+        session
+      )
+
+      txResult = { ok: true }
+    })
+
+    if (!txResult || !txResult.ok) {
+      return sendParticipationFailure(
+        res,
+        txResult || { status: 500, error: 'ServerError', message: 'Unable to update this match.' }
+      )
+    }
+
+    const populatedMatch = await loadPopulatedMatch(id, now)
+    return res.status(200).json({
+      success: true,
+      message: 'Match updated successfully.',
+      data: populatedMatch,
+    })
+  } catch (err) {
+    if (err.name === 'ValidationError') {
+      return res.status(400).json({
+        success: false,
+        error: 'ValidationError',
+        message: err.message,
+      })
+    }
+    return next(err)
+  } finally {
+    if (session) {
+      await session.endSession()
+    }
+  }
+}
+
+/**
+ * POST /api/matches/:id/cancel
+ * Allow the match organizer to cancel a match and notify all existing participants.
+ */
+const cancelMatch = async (req, res, next) => {
+  let session = null
+  try {
+    if (!ensureMatchAccessRequest(req, res)) return
+
+    const { id } = req.params
+    const now = new Date()
+    const operationId = new mongoose.Types.ObjectId().toString()
+    let txResult = null
+
+    session = await mongoose.startSession()
+    await session.withTransaction(async () => {
+      txResult = null
+
+      const existing = await Match.findById(id)
+        .select('title status kickoffAt organizerId players.userId')
+        .session(session)
+        .lean()
+
+      if (!existing) {
+        txResult = { ok: false, status: 404, error: 'NotFound', message: 'Match not found.' }
+        return
+      }
+
+      if (String(existing.organizerId) !== String(req.user._id)) {
+        txResult = {
+          ok: false,
+          status: 403,
+          error: 'Forbidden',
+          message: 'Only the match organizer can cancel this match.',
+        }
+        return
+      }
+
+      if (existing.status === 'cancelled') {
+        txResult = {
+          ok: false,
+          status: 400,
+          error: 'ValidationError',
+          message: 'This match is already cancelled.',
+        }
+        return
+      }
+
+      if (existing.status !== 'upcoming' || !existing.kickoffAt || new Date(existing.kickoffAt) <= now) {
+        txResult = {
+          ok: false,
+          status: 400,
+          error: 'ValidationError',
+          message: 'Only upcoming matches can be cancelled.',
+        }
+        return
+      }
+
+      const updatedMatch = await Match.findOneAndUpdate(
+        {
+          _id: id,
+          organizerId: req.user._id,
+          status: 'upcoming',
+        },
+        {
+          $set: { status: 'cancelled' },
+        },
+        { new: true, session }
+      )
+
+      if (!updatedMatch) {
+        txResult = {
+          ok: false,
+          status: 400,
+          error: 'ValidationError',
+          message: 'Unable to cancel this match.',
+        }
+        return
+      }
+
+      const participantIds = [
+        ...new Set(
+          (existing.players || [])
+            .map((p) => String(p.userId))
+            .filter((uid) => uid && uid !== String(req.user._id))
+        ),
+      ]
+
+      await upsertNotificationsInTransaction(
+        participantIds.map((recipientId) => ({
+          recipient: recipientId,
+          actor: req.user._id,
+          type: 'MATCH_CANCELLED',
+          title: 'Match Cancelled',
+          message: `"${existing.title}" has been cancelled by ${req.user.name}.`,
+          match: id,
+          eventKey: `MATCH_CANCELLED:${id}:${recipientId}:${operationId}`,
+        })),
+        session
+      )
+
+      txResult = { ok: true }
+    })
+
+    if (!txResult || !txResult.ok) {
+      return sendParticipationFailure(
+        res,
+        txResult || { status: 500, error: 'ServerError', message: 'Unable to cancel this match.' }
+      )
+    }
+
+    const populatedMatch = await loadPopulatedMatch(id, now)
+    return res.status(200).json({
+      success: true,
+      message: 'Match cancelled successfully.',
+      data: populatedMatch,
+    })
+  } catch (err) {
+    return next(err)
+  } finally {
+    if (session) {
+      await session.endSession()
+    }
+  }
+}
+
 module.exports = {
   getAllMatches,
   getMyMatches,
   getMatchById,
   createMatch,
+  updateMatch,
+  cancelMatch,
   joinMatch,
   leaveMatch,
 }

@@ -1,0 +1,101 @@
+import CIcon from '@coreui/icons-react'
+import { cilLocationPin, cilCalendar, cilFootball, cilStar } from '@coreui/icons'
+
+const formatMemberSince = (createdAt) => {
+  if (!createdAt) return null
+  const parsed = new Date(createdAt)
+  if (Number.isNaN(parsed.getTime())) return null
+  return parsed.toLocaleDateString('en-IN', {
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+const PlayerProfileCard = ({ player, actions = null }) => {
+  if (!player) return null
+
+  const memberSince = formatMemberSince(player.createdAt)
+
+  return (
+    <div className="player-profile-card">
+      <div className="player-profile-top">
+        <div className="player-profile-identity">
+          <div className="player-profile-avatar-wrap">
+            <img
+              src={player.avatar || '/avatar.svg'}
+              alt={`${player.name || 'Player'} avatar`}
+              className="player-profile-avatar"
+              onError={(e) => {
+                if (!e.currentTarget.src.endsWith('/avatar.svg')) {
+                  e.currentTarget.src = '/avatar.svg'
+                }
+              }}
+            />
+          </div>
+
+          <div className="player-profile-headings">
+            <h2 className="player-profile-name">{player.name || 'MatchDay Player'}</h2>
+            <p className="player-profile-tag">{player.tag || '@player'}</p>
+
+            <div className="player-profile-badges">
+              <span className="badge badge-format">
+                {player.preferredPosition || 'Midfielder'}
+              </span>
+              <span className="badge badge-skill">
+                {player.skillLevel || 'Intermediate'}
+              </span>
+            </div>
+
+            <div className="player-profile-meta-row">
+              <span className="player-profile-meta-item">
+                <CIcon icon={cilLocationPin} className="settings-pin-icon" />
+                <span>{player.city || 'Thane'}, India</span>
+              </span>
+              {memberSince && (
+                <span className="player-profile-meta-item">
+                  <CIcon icon={cilCalendar} className="settings-pin-icon" />
+                  <span>Member since {memberSince}</span>
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {actions && <div className="player-profile-actions">{actions}</div>}
+      </div>
+
+      <div className="player-profile-bio-box">
+        <span className="player-profile-section-label">About Player</span>
+        <p className="player-profile-bio-text">
+          {player.bio && player.bio.trim()
+            ? player.bio
+            : 'No player bio added yet.'}
+        </p>
+      </div>
+
+      <div className="player-profile-stats-row">
+        <div className="player-profile-stat-tile">
+          <div className="player-profile-stat-icon">
+            <CIcon icon={cilFootball} />
+          </div>
+          <div>
+            <div className="player-profile-stat-num">{player.matchesPlayed ?? 0}</div>
+            <div className="player-profile-stat-label">Matches Played</div>
+          </div>
+        </div>
+
+        <div className="player-profile-stat-tile">
+          <div className="player-profile-stat-icon">
+            <CIcon icon={cilStar} />
+          </div>
+          <div>
+            <div className="player-profile-stat-num">{player.matchesOrganized ?? 0}</div>
+            <div className="player-profile-stat-label">Matches Organized</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default PlayerProfileCard

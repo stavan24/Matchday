@@ -9,6 +9,12 @@ import {
   getAuthToken,
   clearAuthToken,
 } from '../services/authService'
+import {
+  updatePreferencesRequest,
+  changePasswordRequest,
+  logoutAllDevicesRequest,
+  deleteAccountRequest,
+} from '../services/api'
 
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => getAuthToken())
@@ -109,6 +115,61 @@ export const AuthProvider = ({ children }) => {
     }
   }, [])
 
+  const updatePreferences = useCallback(async (preferencesData) => {
+    try {
+      const payload = await updatePreferencesRequest(preferencesData)
+      if (payload?.user) {
+        setUser(payload.user)
+      } else if (payload?.preferences) {
+        setUser((prev) => (prev ? { ...prev, preferences: payload.preferences } : prev))
+      }
+      setAuthError(null)
+      return payload?.preferences || null
+    } catch (err) {
+      if (err.status === 401) {
+        clearAuthToken()
+        setToken(null)
+        setUser(null)
+        setAuthError(err.message || 'Your session expired. Please sign in again.')
+      }
+      throw err
+    }
+  }, [])
+
+  const changePassword = useCallback(async (passwordData) => {
+    try {
+      return await changePasswordRequest(passwordData)
+    } catch (err) {
+      if (err.status === 401 && err.code === 'TokenRevoked') {
+        clearAuthToken()
+        setToken(null)
+        setUser(null)
+        setAuthError(err.message || 'Your session expired. Please sign in again.')
+      }
+      throw err
+    }
+  }, [])
+
+  const logoutAllDevices = useCallback(async () => {
+    try {
+      await logoutAllDevicesRequest()
+    } finally {
+      logoutUser()
+      setToken(null)
+      setUser(null)
+      setAuthError(null)
+    }
+  }, [])
+
+  const deleteAccount = useCallback(async (password) => {
+    const payload = await deleteAccountRequest(password)
+    logoutUser()
+    setToken(null)
+    setUser(null)
+    setAuthError(null)
+    return payload
+  }, [])
+
   const clearAuthError = useCallback(() => {
     setAuthError(null)
   }, [])
@@ -132,6 +193,10 @@ export const AuthProvider = ({ children }) => {
         login,
         logout,
         updateProfile,
+        updatePreferences,
+        changePassword,
+        logoutAllDevices,
+        deleteAccount,
         expireSession,
         getCurrentUser: restoreSession,
         clearAuthError,

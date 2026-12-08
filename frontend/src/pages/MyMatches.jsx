@@ -33,6 +33,7 @@ const MyMatches = () => {
     fetchMyMatches,
     joinMatch,
     leaveMatch,
+    cancelApiMatch,
     matchActionLoading,
     selectedMatch,
     setSelectedMatch,
@@ -103,6 +104,17 @@ const MyMatches = () => {
       }
     } catch (err) {
       setActionError(err.message || 'Unable to update match registration.')
+    }
+  }
+
+  const handleCancelMatch = async (matchId) => {
+    if (!isAuthenticated || !matchId) return
+    setActionError(null)
+    try {
+      await cancelApiMatch(matchId)
+      setSelectedMatch(null)
+    } catch (err) {
+      setActionError(err.message || 'Unable to cancel match.')
     }
   }
 
@@ -300,6 +312,7 @@ const MyMatches = () => {
           match={selectedMatch}
           onClose={handleCloseModal}
           onToggleJoin={handleToggleJoin}
+          onCancelMatch={handleCancelMatch}
           actionLoading={matchActionLoading}
           actionError={actionError}
         />
