@@ -65,6 +65,37 @@
   --md-modal-backdrop:   rgba(32, 41, 35, 0.42);
 }
 
+/* Controlled Accent Palettes (Light) */
+[data-accent="emerald"] {
+  --md-accent:           #0F766E;
+  --md-accent-dark:      #115E59;
+  --md-accent-text:      #0F766E;
+  --md-accent-tint:      rgba(15, 118, 110, 0.09);
+  --md-accent-tint-hover:rgba(15, 118, 110, 0.16);
+  --md-accent-border:    rgba(15, 118, 110, 0.24);
+  --md-focus-ring:       0 0 0 3px rgba(15, 118, 110, 0.16);
+}
+
+[data-accent="slate"] {
+  --md-accent:           #2C4A6B;
+  --md-accent-dark:      #1E354F;
+  --md-accent-text:      #2C4A6B;
+  --md-accent-tint:      rgba(44, 74, 107, 0.09);
+  --md-accent-tint-hover:rgba(44, 74, 107, 0.16);
+  --md-accent-border:    rgba(44, 74, 107, 0.24);
+  --md-focus-ring:       0 0 0 3px rgba(44, 74, 107, 0.16);
+}
+
+[data-accent="pitch"] {
+  --md-accent:           #2E6F40;
+  --md-accent-dark:      #21522E;
+  --md-accent-text:      #2E6F40;
+  --md-accent-tint:      rgba(46, 111, 64, 0.09);
+  --md-accent-tint-hover:rgba(46, 111, 64, 0.16);
+  --md-accent-border:    rgba(46, 111, 64, 0.24);
+  --md-focus-ring:       0 0 0 3px rgba(46, 111, 64, 0.16);
+}
+
 [data-theme="dark"] {
   /* Core Surfaces */
   --md-bg:               #111713;
@@ -194,6 +225,8 @@ p {
   min-width: 240px !important;
   max-width: 240px !important;
   height: 100vh !important;
+  display: flex !important;
+  flex-direction: column !important;
   z-index: 1000;
   background-color: var(--md-sidebar) !important;
   color: #FFFFFF !important;
@@ -268,6 +301,9 @@ p {
 
 .matchday-nav {
   padding: 12px 10px;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .nav-section {
@@ -306,7 +342,9 @@ p {
 
 /* Active Navigation — Refined Muted Sage Highlight */
 .matchday-nav a.active,
-.matchday-nav .nav-link.active {
+.matchday-nav .nav-link.active,
+.matchday-footer a.active,
+.matchday-footer .nav-link.active {
   color: #FFFFFF;
   background: var(--md-sidebar-active);
   border-left: 3px solid var(--md-sidebar-accent);
@@ -314,7 +352,9 @@ p {
 }
 
 .matchday-nav a.active .nav-icon,
-.matchday-nav .nav-link.active .nav-icon {
+.matchday-nav .nav-link.active .nav-icon,
+.matchday-footer a.active .nav-icon,
+.matchday-footer .nav-link.active .nav-icon {
   color: var(--md-sidebar-accent);
 }
 
@@ -350,8 +390,24 @@ p {
 }
 
 .matchday-sidebar.sidebar-narrow .matchday-nav a.active,
-.matchday-sidebar.sidebar-narrow .matchday-nav .nav-link.active {
+.matchday-sidebar.sidebar-narrow .matchday-nav .nav-link.active,
+.matchday-sidebar.sidebar-narrow .matchday-footer a.active,
+.matchday-sidebar.sidebar-narrow .matchday-footer .nav-link.active {
   border-left-color: transparent;
+}
+
+/* Accessibility & Motion Controls */
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  transition-duration: 0.001ms !important;
+  animation-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+[data-strong-focus="true"] :focus-visible {
+  outline: 3px solid var(--md-accent) !important;
+  outline-offset: 2px !important;
 }
 
 /* ==========================================================================

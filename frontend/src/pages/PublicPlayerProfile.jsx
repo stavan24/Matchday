@@ -108,11 +108,13 @@ const PublicPlayerProfile = () => {
               ? 'Player Not Found'
               : errorStatus === 400
                 ? 'Invalid Player Profile Link'
-                : 'Unable to Load Player Profile'}
+                : errorStatus === 403
+                  ? 'Private Player Profile'
+                  : 'Unable to Load Player Profile'}
           </h3>
           <p>{error}</p>
           <div className="empty-state-actions">
-            {errorStatus !== 400 && errorStatus !== 404 && (
+            {errorStatus !== 400 && errorStatus !== 403 && errorStatus !== 404 && (
               <button
                 type="button"
                 className="dashboard-btn find-btn"

@@ -6,6 +6,7 @@ import {
   CSidebarHeader,
   CSidebarBrand,
   CSidebarNav,
+  CSidebarFooter,
   CNavItem,
   CButton,
 } from '@coreui/react'
@@ -18,6 +19,7 @@ import {
   cilPlus,
   cilCalendar,
   cilList,
+  cilUser,
   cilSettings,
   cilMenu,
 } from '@coreui/icons'
@@ -72,8 +74,8 @@ const Sidebar = () => {
           <NavLink
             to="/"
             className={({ isActive }) =>
-  `!no-underline !text-inherit ${isActive ? 'active' : ''}`
-}
+              `!no-underline !text-inherit ${isActive ? 'active' : ''}`
+            }
           >
             <CIcon
               customClassName="nav-icon"
@@ -92,8 +94,8 @@ const Sidebar = () => {
           <NavLink
             to="/find-matches"
             className={({ isActive }) =>
-  `!no-underline !text-inherit ${isActive ? 'active' : ''}`
-}
+              `!no-underline !text-inherit ${isActive ? 'active' : ''}`
+            }
           >
             <CIcon
               customClassName="nav-icon"
@@ -111,9 +113,9 @@ const Sidebar = () => {
         <CNavItem className="!mb-2">
           <NavLink
             to="/create-match"
-           className={({ isActive }) =>
-  `!no-underline !text-inherit ${isActive ? 'active' : ''}`
-}
+            className={({ isActive }) =>
+              `!no-underline !text-inherit ${isActive ? 'active' : ''}`
+            }
           >
             <CIcon
               customClassName="nav-icon"
@@ -131,9 +133,9 @@ const Sidebar = () => {
         <CNavItem className="!mb-2">
           <NavLink
             to="/my-matches"
-           className={({ isActive }) =>
-  `!no-underline !text-inherit ${isActive ? 'active' : ''}`
-}
+            className={({ isActive }) =>
+              `!no-underline !text-inherit ${isActive ? 'active' : ''}`
+            }
           >
             <CIcon
               customClassName="nav-icon"
@@ -152,8 +154,8 @@ const Sidebar = () => {
           <NavLink
             to="/calendar"
             className={({ isActive }) =>
-  `!no-underline !text-inherit ${isActive ? 'active' : ''}`
-}
+              `!no-underline !text-inherit ${isActive ? 'active' : ''}`
+            }
           >
             <CIcon
               customClassName="nav-icon"
@@ -167,19 +169,36 @@ const Sidebar = () => {
         </CNavItem>
 
 
-        {/* Preferences Section */}
-        <div className="nav-section d-sidebar-narrow-none">
-          Preferences
-        </div>
-
-
-        {/* SETTINGS */}
+        {/* MY PROFILE */}
         <CNavItem className="!mb-2">
           <NavLink
+            to="/profile"
+            className={({ isActive }) =>
+              `!no-underline !text-inherit ${isActive ? 'active' : ''}`
+            }
+          >
+            <CIcon
+              customClassName="nav-icon"
+              icon={cilUser}
+            />
+
+            <span className="d-sidebar-narrow-none">
+              My Profile
+            </span>
+          </NavLink>
+        </CNavItem>
+
+      </CSidebarNav>
+
+
+      {/* BOTTOM PINNED SETTINGS FOOTER */}
+      <CSidebarFooter className="matchday-footer">
+        <CNavItem>
+          <NavLink
             to="/settings"
-           className={({ isActive }) =>
-  `!no-underline !text-inherit ${isActive ? 'active' : ''}`
-}
+            className={({ isActive }) =>
+              `nav-link !no-underline !text-inherit ${isActive ? 'active' : ''}`
+            }
           >
             <CIcon
               customClassName="nav-icon"
@@ -191,11 +210,7 @@ const Sidebar = () => {
             </span>
           </NavLink>
         </CNavItem>
-
-      </CSidebarNav>
-
-
-      
+      </CSidebarFooter>
 
     </CSidebar>
   )

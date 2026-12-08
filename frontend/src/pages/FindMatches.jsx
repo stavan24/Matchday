@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import CIcon from '@coreui/icons-react'
 import {
@@ -25,7 +25,7 @@ const SKILLS = ['All', 'Beginner', 'Intermediate', 'Advanced']
 
 const FindMatches = () => {
   const [searchParams, setSearchParams] = useSearchParams()
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, user: authUser } = useAuth()
   const {
     apiMatches,
     matchesLoading,
@@ -39,6 +39,28 @@ const FindMatches = () => {
   } = useMatches()
 
   const [actionError, setActionError] = useState(null)
+  const appliedDefaultPrefsRef = useRef(false)
+  const savedMatchPrefs = authUser?.preferences?.matchPreferences
+
+  // Auto-apply saved match preference defaults on initial load when enabled and URL has no filters
+  useEffect(() => {
+    if (
+      appliedDefaultPrefsRef.current ||
+      !isAuthenticated ||
+      !savedMatchPrefs?.applyDefaultFilters ||
+      searchParams.toString() !== ''
+    ) {
+      return
+    }
+    appliedDefaultPrefsRef.current = true
+    const nextParams = new URLSearchParams()
+    if (savedMatchPrefs.city) nextParams.set('location', savedMatchPrefs.city)
+    if (savedMatchPrefs.preferredFormat) nextParams.set('format', savedMatchPrefs.preferredFormat)
+    if (savedMatchPrefs.skillLevel) nextParams.set('skill', savedMatchPrefs.skillLevel)
+    if (nextParams.toString()) {
+      setSearchParams(nextParams, { replace: true })
+    }
+  }, [isAuthenticated, savedMatchPrefs, searchParams, setSearchParams])
 
   // Read filter values directly from URL searchParams
   const locationFilter = searchParams.get('location') || 'All'
@@ -135,6 +157,16 @@ const FindMatches = () => {
     setSearchParams(newParams, { replace: true })
   }
 
+  const handleApplySavedPreferences = () => {
+    if (!savedMatchPrefs) return
+    const nextParams = new URLSearchParams()
+    if (savedMatchPrefs.city) nextParams.set('location', savedMatchPrefs.city)
+    if (savedMatchPrefs.preferredFormat) nextParams.set('format', savedMatchPrefs.preferredFormat)
+    if (savedMatchPrefs.skillLevel) nextParams.set('skill', savedMatchPrefs.skillLevel)
+    if (matchIdParam) nextParams.set('matchId', matchIdParam)
+    setSearchParams(nextParams, { replace: true })
+  }
+
   const handleRetryList = () => {
     refreshMatches({
       location: locationFilter,
@@ -205,6 +237,17 @@ const FindMatches = () => {
             Find and join casual friendly football matches in Thane, Mumbai &amp; Navi Mumbai.
           </p>
         </div>
+
+        {isAuthenticated && savedMatchPrefs && (
+          <button
+            type="button"
+            className="btn-modal-cancel"
+            onClick={handleApplySavedPreferences}
+            title="Filter matches using your saved Match Preferences"
+          >
+            Use My Preferences
+          </button>
+        )}
       </div>
 
       {/* FILTER BAR CONTAINER */}

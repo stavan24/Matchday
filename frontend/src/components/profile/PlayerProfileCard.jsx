@@ -15,6 +15,8 @@ const PlayerProfileCard = ({ player, actions = null }) => {
   if (!player) return null
 
   const memberSince = formatMemberSince(player.createdAt)
+  const locationHidden = Boolean(player.privacyApplied?.locationAndBioHidden)
+  const statsHidden = Boolean(player.privacyApplied?.statsHidden)
 
   return (
     <div className="player-profile-card">
@@ -47,10 +49,12 @@ const PlayerProfileCard = ({ player, actions = null }) => {
             </div>
 
             <div className="player-profile-meta-row">
-              <span className="player-profile-meta-item">
-                <CIcon icon={cilLocationPin} className="settings-pin-icon" />
-                <span>{player.city || 'Thane'}, India</span>
-              </span>
+              {!locationHidden && player.city && (
+                <span className="player-profile-meta-item">
+                  <CIcon icon={cilLocationPin} className="settings-pin-icon" />
+                  <span>{player.city}, India</span>
+                </span>
+              )}
               {memberSince && (
                 <span className="player-profile-meta-item">
                   <CIcon icon={cilCalendar} className="settings-pin-icon" />
@@ -67,9 +71,11 @@ const PlayerProfileCard = ({ player, actions = null }) => {
       <div className="player-profile-bio-box">
         <span className="player-profile-section-label">About Player</span>
         <p className="player-profile-bio-text">
-          {player.bio && player.bio.trim()
-            ? player.bio
-            : 'No player bio added yet.'}
+          {locationHidden
+            ? 'Bio and location are hidden by this player.'
+            : player.bio && player.bio.trim()
+              ? player.bio
+              : 'No player bio added yet.'}
         </p>
       </div>
 
@@ -79,7 +85,9 @@ const PlayerProfileCard = ({ player, actions = null }) => {
             <CIcon icon={cilFootball} />
           </div>
           <div>
-            <div className="player-profile-stat-num">{player.matchesPlayed ?? 0}</div>
+            <div className="player-profile-stat-num">
+              {statsHidden ? 'Hidden' : (player.matchesPlayed ?? 0)}
+            </div>
             <div className="player-profile-stat-label">Matches Played</div>
           </div>
         </div>
@@ -89,7 +97,9 @@ const PlayerProfileCard = ({ player, actions = null }) => {
             <CIcon icon={cilStar} />
           </div>
           <div>
-            <div className="player-profile-stat-num">{player.matchesOrganized ?? 0}</div>
+            <div className="player-profile-stat-num">
+              {statsHidden ? 'Hidden' : (player.matchesOrganized ?? 0)}
+            </div>
             <div className="player-profile-stat-label">Matches Organized</div>
           </div>
         </div>

@@ -3,7 +3,11 @@ const isSameLocalDay = (a, b) =>
   a.getMonth() === b.getMonth() &&
   a.getDate() === b.getDate()
 
-export const formatKickoffDateLabel = (kickoffAt, fallbackDate = 'Date TBD') => {
+export const formatKickoffDateLabel = (
+  kickoffAt,
+  fallbackDate = 'Date TBD',
+  formatOptions = {}
+) => {
   if (!kickoffAt) return fallbackDate
 
   const kickoffDate = new Date(kickoffAt)
@@ -16,28 +20,68 @@ export const formatKickoffDateLabel = (kickoffAt, fallbackDate = 'Date TBD') => 
   if (isSameLocalDay(kickoffDate, now)) return 'Today'
   if (isSameLocalDay(kickoffDate, tomorrow)) return 'Tomorrow'
 
+  const { dateFormat = 'DD/MM/YYYY', timezone } = formatOptions || {}
+
+  if (dateFormat === 'YYYY-MM-DD' || dateFormat === 'MM/DD/YYYY' || dateFormat === 'DD/MM/YYYY') {
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        ...(timezone ? { timeZone: timezone } : {}),
+      }).formatToParts(kickoffDate)
+      const day = parts.find((p) => p.type === 'day')?.value
+      const month = parts.find((p) => p.type === 'month')?.value
+      const year = parts.find((p) => p.type === 'year')?.value
+      if (day && month && year) {
+        if (dateFormat === 'YYYY-MM-DD') return `${year}-${month}-${day}`
+        if (dateFormat === 'MM/DD/YYYY') return `${month}/${day}/${year}`
+      }
+    } catch {
+      // Fallback to default short format
+    }
+  }
+
   return kickoffDate.toLocaleDateString('en-IN', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
+    ...(timezone ? { timeZone: timezone } : {}),
   })
 }
 
-export const formatKickoffTimeLabel = (kickoffAt, explicitTime = '') => {
-  if (explicitTime && String(explicitTime).trim()) {
+export const formatKickoffTimeLabel = (
+  kickoffAt,
+  explicitTime = '',
+  formatOptions = {}
+) => {
+  const { timeFormat = '12h', timezone } = formatOptions || {}
+
+  if (timeFormat !== '24h' && explicitTime && String(explicitTime).trim()) {
     return String(explicitTime).trim()
   }
 
-  if (!kickoffAt) return 'Time TBD'
+  if (!kickoffAt) return explicitTime ? String(explicitTime).trim() : 'Time TBD'
 
   const kickoffDate = new Date(kickoffAt)
-  if (Number.isNaN(kickoffDate.getTime())) return 'Time TBD'
+  if (Number.isNaN(kickoffDate.getTime())) {
+    return explicitTime ? String(explicitTime).trim() : 'Time TBD'
+  }
 
-  return kickoffDate.toLocaleTimeString('en-IN', {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  })
+  try {
+    return kickoffDate.toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: timeFormat !== '24h',
+      ...(timezone ? { timeZone: timezone } : {}),
+    })
+  } catch {
+    return kickoffDate.toLocaleTimeString('en-IN', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: timeFormat !== '24h',
+    })
+  }
 }
 
 export const normalizeOrganizer = (rawMatch) => {
@@ -87,7 +131,7 @@ export const normalizePlayers = (rawPlayers) => {
   })
 }
 
-export const normalizeMatch = (rawMatch, currentUserId = '') => {
+export const normalizeMatch = (rawMatch, currentUserId = '', formatOptions = {}) => {
   if (!rawMatch || typeof rawMatch !== 'object') return null
 
   const id = rawMatch.id || rawMatch._id || ''
@@ -136,8 +180,8 @@ export const normalizeMatch = (rawMatch, currentUserId = '') => {
     address: rawMatch.address || '',
     location: rawMatch.location || 'Thane',
     kickoffAt: rawMatch.kickoffAt || null,
-    date: formatKickoffDateLabel(rawMatch.kickoffAt, rawMatch.date),
-    time: formatKickoffTimeLabel(rawMatch.kickoffAt, rawMatch.time),
+    date: formatKickoffDateLabel(rawMatch.kickoffAt, rawMatch.date, formatOptions),
+    time: formatKickoffTimeLabel(rawMatch.kickoffAt, rawMatch.time, formatOptions),
     duration: rawMatch.duration || '90 mins',
     format: rawMatch.format || '5v5',
     skill: rawMatch.skill || 'Intermediate',
@@ -160,9 +204,11 @@ export const normalizeMatch = (rawMatch, currentUserId = '') => {
   }
 }
 
-export const normalizeMatches = (rawMatches, currentUserId = '') => {
+export const normalizeMatches = (rawMatches, currentUserId = '', formatOptions = {}) => {
   if (!Array.isArray(rawMatches)) return []
-  return rawMatches.map((item) => normalizeMatch(item, currentUserId)).filter(Boolean)
+  return rawMatches
+    .map((item) => normalizeMatch(item, currentUserId, formatOptions))
+    .filter(Boolean)
 }
 
 const parseStartTimeParts = (timeSlot) => {

@@ -51,6 +51,15 @@ const normalizeQueryParams = (params = {}) => {
 export const MatchProvider = ({ children }) => {
   const { user: authUser, isAuthenticated, getCurrentUser, expireSession } = useAuth()
   const currentUserId = authUser?.id || authUser?._id || ''
+  const generalPrefs = authUser?.preferences?.general
+  const formatOptions = useMemo(
+    () => ({
+      timeFormat: generalPrefs?.timeFormat || '12h',
+      dateFormat: generalPrefs?.dateFormat || 'DD/MM/YYYY',
+      timezone: generalPrefs?.timezone || 'Asia/Kolkata',
+    }),
+    [generalPrefs?.timeFormat, generalPrefs?.dateFormat, generalPrefs?.timezone]
+  )
 
   // Real backend matches state (MongoDB)
   const [rawApiMatches, setRawApiMatches] = useState([])
@@ -62,12 +71,12 @@ export const MatchProvider = ({ children }) => {
   const [myMatchesError, setMyMatchesError] = useState(null)
 
   const apiMatches = useMemo(
-    () => normalizeMatches(rawApiMatches, currentUserId),
-    [rawApiMatches, currentUserId]
+    () => normalizeMatches(rawApiMatches, currentUserId, formatOptions),
+    [rawApiMatches, currentUserId, formatOptions]
   )
   const myMatches = useMemo(
-    () => normalizeMatches(rawMyMatches, currentUserId),
-    [rawMyMatches, currentUserId]
+    () => normalizeMatches(rawMyMatches, currentUserId, formatOptions),
+    [rawMyMatches, currentUserId, formatOptions]
   )
 
   const isMountedRef = useRef(true)
@@ -172,9 +181,9 @@ export const MatchProvider = ({ children }) => {
   const fetchMatchById = useCallback(
     async (id, options = {}) => {
       const payload = await getMatchById(id, options)
-      return normalizeMatch(payload?.data, currentUserId)
+      return normalizeMatch(payload?.data, currentUserId, formatOptions)
     },
-    [currentUserId]
+    [currentUserId, formatOptions]
   )
 
   // Fetch initial matches when application initializes
@@ -381,7 +390,7 @@ export const MatchProvider = ({ children }) => {
       try {
         const response = await createMatchRequest(matchPayload)
         const rawCreated = response?.data
-        const created = normalizeMatch(rawCreated, currentUserId)
+        const created = normalizeMatch(rawCreated, currentUserId, formatOptions)
 
         lastCompletedQueryKeyRef.current = null
         if (rawCreated && created) {
@@ -408,7 +417,7 @@ export const MatchProvider = ({ children }) => {
         throw err
       }
     },
-    [currentUserId, refreshMatches, getCurrentUser, expireSession, showToast]
+    [currentUserId, formatOptions, refreshMatches, getCurrentUser, expireSession, showToast]
   )
 
   const mutateMatchParticipation = useCallback(
@@ -427,7 +436,7 @@ export const MatchProvider = ({ children }) => {
             : await leaveMatchRequest(matchId)
 
         const rawUpdated = response?.data
-        const normalized = normalizeMatch(rawUpdated, currentUserId)
+        const normalized = normalizeMatch(rawUpdated, currentUserId, formatOptions)
 
         if (rawUpdated && normalized) {
           setRawApiMatches((prev) =>
@@ -465,7 +474,7 @@ export const MatchProvider = ({ children }) => {
         }
       }
     },
-    [currentUserId, getCurrentUser, expireSession, showToast]
+    [currentUserId, formatOptions, getCurrentUser, expireSession, showToast]
   )
 
   const joinMatch = useCallback(
@@ -487,7 +496,7 @@ export const MatchProvider = ({ children }) => {
       try {
         const response = await cancelMatchRequest(matchId)
         const rawUpdated = response?.data
-        const normalized = normalizeMatch(rawUpdated, currentUserId)
+        const normalized = normalizeMatch(rawUpdated, currentUserId, formatOptions)
 
         if (rawUpdated && normalized) {
           setRawApiMatches((prev) =>
@@ -514,7 +523,7 @@ export const MatchProvider = ({ children }) => {
         }
       }
     },
-    [currentUserId, expireSession, showToast]
+    [currentUserId, formatOptions, expireSession, showToast]
   )
 
   const cancelMatch = (matchId) => {

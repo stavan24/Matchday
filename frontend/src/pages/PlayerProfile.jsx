@@ -10,7 +10,6 @@ import {
   cilCalendar,
   cilFootball,
   cilStar,
-  cilSettings,
   cilX,
   cilChart,
   cilUser,
@@ -202,10 +201,6 @@ const PlayerProfile = () => {
               <span>Public Profile</span>
             </Link>
           )}
-          <Link to="/settings" className="btn-modal-cancel profile-action-link">
-            <CIcon icon={cilSettings} style={{ width: '14px', height: '14px' }} />
-            <span>Settings</span>
-          </Link>
         </div>
       </div>
 

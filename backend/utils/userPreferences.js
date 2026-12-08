@@ -3,8 +3,11 @@ const VALID_POSITIONS = ['Forward', 'Midfielder', 'Defender', 'Goalkeeper']
 const VALID_SKILLS = ['Beginner', 'Intermediate', 'Advanced']
 const VALID_FORMATS = ['5v5', '7v7', '11v11']
 const VALID_THEMES = ['light', 'dark', 'system']
+const VALID_ACCENT_COLORS = ['forest', 'emerald', 'slate', 'pitch']
 const VALID_VISIBILITIES = ['public', 'players', 'private']
 const VALID_TIME_FORMATS = ['12h', '24h']
+const VALID_DATE_FORMATS = ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD']
+const VALID_TIMEZONES = ['Asia/Kolkata', 'UTC', 'Europe/London', 'America/New_York']
 
 const buildSafePreferences = (user = {}) => {
   const raw = user?.preferences && typeof user.preferences === 'object' ? user.preferences : {}
@@ -14,6 +17,8 @@ const buildSafePreferences = (user = {}) => {
   const matchPrefs =
     raw.matchPreferences && typeof raw.matchPreferences === 'object' ? raw.matchPreferences : {}
   const general = raw.general && typeof raw.general === 'object' ? raw.general : {}
+  const accessibility =
+    raw.accessibility && typeof raw.accessibility === 'object' ? raw.accessibility : {}
 
   const masterEnabled =
     notif.enabled !== undefined
@@ -21,6 +26,13 @@ const buildSafePreferences = (user = {}) => {
       : user?.notifications !== undefined
         ? Boolean(user.notifications)
         : true
+
+  const reducedMotion =
+    accessibility.reducedMotion !== undefined
+      ? Boolean(accessibility.reducedMotion)
+      : appearance.reducedMotion !== undefined
+        ? Boolean(appearance.reducedMotion)
+        : false
 
   return {
     notifications: {
@@ -35,11 +47,19 @@ const buildSafePreferences = (user = {}) => {
     },
     appearance: {
       theme: VALID_THEMES.includes(appearance.theme) ? appearance.theme : 'light',
+      accentColor: VALID_ACCENT_COLORS.includes(appearance.accentColor)
+        ? appearance.accentColor
+        : 'forest',
+      reducedMotion,
     },
     privacy: {
       profileVisibility: VALID_VISIBILITIES.includes(privacy.profileVisibility)
         ? privacy.profileVisibility
         : 'public',
+      showLocationAndBio:
+        privacy.showLocationAndBio !== undefined ? Boolean(privacy.showLocationAndBio) : true,
+      showMatchStats:
+        privacy.showMatchStats !== undefined ? Boolean(privacy.showMatchStats) : true,
     },
     matchPreferences: {
       preferredPosition: VALID_POSITIONS.includes(matchPrefs.preferredPosition)
@@ -60,10 +80,25 @@ const buildSafePreferences = (user = {}) => {
         : VALID_CITIES.includes(user?.city)
           ? user.city
           : 'Thane',
+      applyDefaultFilters:
+        matchPrefs.applyDefaultFilters !== undefined
+          ? Boolean(matchPrefs.applyDefaultFilters)
+          : false,
     },
     general: {
       language: 'en',
+      timezone: VALID_TIMEZONES.includes(general.timezone) ? general.timezone : 'Asia/Kolkata',
       timeFormat: VALID_TIME_FORMATS.includes(general.timeFormat) ? general.timeFormat : '12h',
+      dateFormat: VALID_DATE_FORMATS.includes(general.dateFormat)
+        ? general.dateFormat
+        : 'DD/MM/YYYY',
+    },
+    accessibility: {
+      reducedMotion,
+      strongFocusRings:
+        accessibility.strongFocusRings !== undefined
+          ? Boolean(accessibility.strongFocusRings)
+          : false,
     },
   }
 }
@@ -74,7 +109,10 @@ module.exports = {
   VALID_SKILLS,
   VALID_FORMATS,
   VALID_THEMES,
+  VALID_ACCENT_COLORS,
   VALID_VISIBILITIES,
   VALID_TIME_FORMATS,
+  VALID_DATE_FORMATS,
+  VALID_TIMEZONES,
   buildSafePreferences,
 }

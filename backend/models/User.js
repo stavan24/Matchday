@@ -117,6 +117,15 @@ const userSchema = new mongoose.Schema(
           },
           default: 'light',
         },
+        accentColor: {
+          type: String,
+          enum: {
+            values: ['forest', 'emerald', 'slate', 'pitch'],
+            message: '{VALUE} is not a valid accent color option',
+          },
+          default: 'forest',
+        },
+        reducedMotion: { type: Boolean, default: false },
       },
       privacy: {
         profileVisibility: {
@@ -127,6 +136,8 @@ const userSchema = new mongoose.Schema(
           },
           default: 'public',
         },
+        showLocationAndBio: { type: Boolean, default: true },
+        showMatchStats: { type: Boolean, default: true },
       },
       matchPreferences: {
         preferredPosition: {
@@ -161,12 +172,18 @@ const userSchema = new mongoose.Schema(
           },
           default: 'Thane',
         },
+        applyDefaultFilters: { type: Boolean, default: false },
       },
       general: {
         language: {
           type: String,
           enum: ['en'],
           default: 'en',
+        },
+        timezone: {
+          type: String,
+          enum: ['Asia/Kolkata', 'UTC', 'Europe/London', 'America/New_York'],
+          default: 'Asia/Kolkata',
         },
         timeFormat: {
           type: String,
@@ -176,6 +193,18 @@ const userSchema = new mongoose.Schema(
           },
           default: '12h',
         },
+        dateFormat: {
+          type: String,
+          enum: {
+            values: ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'],
+            message: '{VALUE} is not a valid date format',
+          },
+          default: 'DD/MM/YYYY',
+        },
+      },
+      accessibility: {
+        reducedMotion: { type: Boolean, default: false },
+        strongFocusRings: { type: Boolean, default: false },
       },
     },
   },

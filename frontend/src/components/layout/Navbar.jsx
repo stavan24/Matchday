@@ -9,7 +9,6 @@ import {
   cilMoon,
   cilAccountLogout,
   cilUser,
-  cilSettings,
   cilChevronBottom,
 } from '@coreui/icons'
 import { useMatches } from '../../context/useMatches'
@@ -217,16 +216,6 @@ const Navbar = () => {
                     >
                       <CIcon icon={cilUser} className="navbar-dropdown-icon" />
                       <span>View Profile</span>
-                    </Link>
-
-                    <Link
-                      to="/settings"
-                      role="menuitem"
-                      className="navbar-dropdown-item"
-                      onClick={() => setUserMenuOpen(false)}
-                    >
-                      <CIcon icon={cilSettings} className="navbar-dropdown-icon" />
-                      <span>Settings</span>
                     </Link>
 
                     <Link
