@@ -2,87 +2,46 @@ const mongoose = require('mongoose')
 const User = require('../models/User')
 const Match = require('../models/Match')
 const Notification = require('../models/Notification')
+const MatchConversation = require('../models/MatchConversation')
 const { buildSafePreferences } = require('../utils/userPreferences')
-
-const VALID_LOCATIONS = ['Thane', 'Mumbai', 'Navi Mumbai']
-const VALID_FORMATS = ['5v5', '7v7', '11v11']
-const VALID_SKILLS = ['Beginner', 'Intermediate', 'Advanced']
-const VALID_STATUSES = ['upcoming', 'ongoing', 'completed', 'cancelled', 'past']
+const { ensureMatchConversationForMatch } = require('../utils/chatService')
+const { revokeUserGroupRoomAccess } = require('../socket/socketServer')
+const {
+  VALID_LOCATIONS,
+  VALID_FORMATS,
+  VALID_SKILLS,
+  VALID_STATUSES,
+  parseCoordinatePair,
+  parseRadiusKm,
+  parseIncomingCoordinates,
+  parseOpenPositions,
+  computeMatchDistanceKm,
+  buildDiscoveryFilter,
+  scoreMatchForUser,
+} = require('../utils/matchDiscovery')
 
 // Explicit public projection whitelist so private fields (passwordHash, email, phone) are never exposed
 const PUBLIC_USER_FIELDS = 'name tag avatar city preferredPosition skillLevel matchesPlayed matchesOrganized'
 
-const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-const normalizeMatchResponse = (matchDoc, now = new Date()) => {
+const normalizeMatchResponse = (matchDoc, now = new Date(), userCoords = null) => {
   if (!matchDoc) return matchDoc
   const obj = typeof matchDoc.toObject === 'function' ? matchDoc.toObject() : { ...matchDoc }
   if (obj.status === 'upcoming' && obj.kickoffAt && new Date(obj.kickoffAt) <= now) {
     obj.status = 'past'
   }
+  const distanceKm = computeMatchDistanceKm(obj, userCoords)
+  if (distanceKm !== null) {
+    obj.distanceKm = distanceKm
+  } else if (userCoords?.provided) {
+    obj.distanceKm = null
+  }
   return obj
-}
-
-const buildKickoffRange = (dateFilter) => {
-  const normalized = String(dateFilter).trim()
-  const now = new Date()
-
-  const startOfDay = (baseDate, offsetDays = 0) => {
-    const d = new Date(baseDate)
-    d.setDate(d.getDate() + offsetDays)
-    d.setHours(0, 0, 0, 0)
-    return d
-  }
-
-  const endOfDay = (baseDate, offsetDays = 0) => {
-    const d = new Date(baseDate)
-    d.setDate(d.getDate() + offsetDays)
-    d.setHours(23, 59, 59, 999)
-    return d
-  }
-
-  if (normalized === 'Today') {
-    return { $gte: startOfDay(now, 0), $lte: endOfDay(now, 0) }
-  }
-
-  if (normalized === 'Tomorrow') {
-    return { $gte: startOfDay(now, 1), $lte: endOfDay(now, 1) }
-  }
-
-  if (normalized === 'This Weekend') {
-    const day = now.getDay()
-    if (day === 0) {
-      return { $gte: startOfDay(now, 0), $lte: endOfDay(now, 0) }
-    }
-    if (day === 6) {
-      return { $gte: startOfDay(now, 0), $lte: endOfDay(now, 1) }
-    }
-    const daysUntilSaturday = 6 - day
-    return {
-      $gte: startOfDay(now, daysUntilSaturday),
-      $lte: endOfDay(now, daysUntilSaturday + 1),
-    }
-  }
-
-  // Support explicit YYYY-MM-DD calendar date filter
-  if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
-    const [year, month, day] = normalized.split('-').map(Number)
-    const parsed = new Date(year, month - 1, day)
-    if (
-      parsed.getFullYear() === year &&
-      parsed.getMonth() === month - 1 &&
-      parsed.getDate() === day
-    ) {
-      return { $gte: startOfDay(parsed, 0), $lte: endOfDay(parsed, 0) }
-    }
-  }
-
-  return null
 }
 
 /**
  * GET /api/matches
- * Retrieve matches from MongoDB with optional location, date, format, skill, status, and search filters.
+ * Advanced Match Discovery endpoint with multi-filter, search, validated sort whitelist,
+ * optional geospatial radius/distance scoring, and deterministic server-side pagination.
  */
 const getAllMatches = async (req, res, next) => {
   try {
@@ -94,60 +53,16 @@ const getAllMatches = async (req, res, next) => {
       })
     }
 
-    const { location, date, format, skill, status, q, search } = req.query
-    const query = {}
-    const andConditions = []
-    const validationErrors = []
     const now = new Date()
-
-    if (location && location !== 'All') {
-      if (!VALID_LOCATIONS.includes(location)) {
-        validationErrors.push(`Invalid location "${location}". Allowed: ${VALID_LOCATIONS.join(', ')}`)
-      } else {
-        query.location = location
-      }
-    }
-
-    if (format && format !== 'All') {
-      if (!VALID_FORMATS.includes(format)) {
-        validationErrors.push(`Invalid format "${format}". Allowed: ${VALID_FORMATS.join(', ')}`)
-      } else {
-        query.format = format
-      }
-    }
-
-    if (skill && skill !== 'All') {
-      if (!VALID_SKILLS.includes(skill)) {
-        validationErrors.push(`Invalid skill "${skill}". Allowed: ${VALID_SKILLS.join(', ')}`)
-      } else {
-        query.skill = skill
-      }
-    }
-
-    if (status && status !== 'All') {
-      if (!VALID_STATUSES.includes(status)) {
-        validationErrors.push(`Invalid status "${status}". Allowed: ${VALID_STATUSES.join(', ')}`)
-      } else if (status === 'upcoming') {
-        andConditions.push({ status: 'upcoming', kickoffAt: { $gt: now } })
-      } else if (status === 'past') {
-        andConditions.push({
-          $or: [{ status: 'past' }, { status: 'upcoming', kickoffAt: { $lte: now } }],
-        })
-      } else {
-        andConditions.push({ status })
-      }
-    }
-
-    if (date && date !== 'All') {
-      const range = buildKickoffRange(date)
-      if (!range) {
-        validationErrors.push(
-          `Invalid date filter "${date}". Use Today, Tomorrow, This Weekend, All, or YYYY-MM-DD.`
-        )
-      } else {
-        andConditions.push({ kickoffAt: range })
-      }
-    }
+    const {
+      validationErrors,
+      query,
+      sortKey,
+      sortSpec,
+      coords,
+      page,
+      limit,
+    } = buildDiscoveryFilter(req.query, now)
 
     if (validationErrors.length > 0) {
       return res.status(400).json({
@@ -157,35 +72,312 @@ const getAllMatches = async (req, res, next) => {
       })
     }
 
-    const searchText = (q || search || '').trim()
-    if (searchText) {
-      const pattern = new RegExp(escapeRegex(searchText), 'i')
-      andConditions.push({
-        $or: [
-          { title: pattern },
-          { venue: pattern },
-          { address: pattern },
-          { location: pattern },
-        ],
+    const skip = (page - 1) * limit
+    let matches = []
+    let total = 0
+
+    if (sortKey === 'nearest' && coords.provided) {
+      // Lightweight projection to sort deterministically by exact coordinate distance first
+      const candidates = await Match.find(query)
+        .select('_id coordinates kickoffAt')
+        .lean()
+
+      total = candidates.length
+      candidates.sort((a, b) => {
+        const distA = computeMatchDistanceKm(a, coords)
+        const distB = computeMatchDistanceKm(b, coords)
+        if (distA !== null && distB !== null && distA !== distB) return distA - distB
+        if (distA !== null && distB === null) return -1
+        if (distA === null && distB !== null) return 1
+        const kickDiff = new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime()
+        if (kickDiff !== 0) return kickDiff
+        return String(a._id).localeCompare(String(b._id))
       })
+
+      const pageIds = candidates.slice(skip, skip + limit).map((c) => c._id)
+      if (pageIds.length > 0) {
+        const docs = await Match.find({ _id: { $in: pageIds } })
+          .populate('organizerId', PUBLIC_USER_FIELDS)
+          .populate('players.userId', PUBLIC_USER_FIELDS)
+          .lean()
+        const docById = new Map(docs.map((d) => [String(d._id), d]))
+        matches = pageIds.map((id) => docById.get(String(id))).filter(Boolean)
+      }
+    } else {
+      const [docs, totalCount] = await Promise.all([
+        Match.find(query)
+          .populate('organizerId', PUBLIC_USER_FIELDS)
+          .populate('players.userId', PUBLIC_USER_FIELDS)
+          .sort(sortSpec)
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        Match.countDocuments(query),
+      ])
+      matches = docs
+      total = totalCount
     }
 
-    if (andConditions.length > 0) {
-      query.$and = andConditions
-    }
-
-    const matches = await Match.find(query)
-      .populate('organizerId', PUBLIC_USER_FIELDS)
-      .populate('players.userId', PUBLIC_USER_FIELDS)
-      .sort({ kickoffAt: 1 })
-      .lean()
-
-    const normalizedMatches = matches.map((match) => normalizeMatchResponse(match, now))
+    const totalPages = Math.max(1, Math.ceil(total / limit))
+    const normalizedMatches = matches.map((match) =>
+      normalizeMatchResponse(match, now, coords.provided ? coords : null)
+    )
 
     return res.status(200).json({
       success: true,
       count: normalizedMatches.length,
+      sort: sortKey,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasMore: skip + normalizedMatches.length < total,
+      },
       data: normalizedMatches,
+    })
+  } catch (err) {
+    return next(err)
+  }
+}
+
+/**
+ * GET /api/matches/nearby
+ * Discover upcoming open matches by optional user coordinates + radius, with safe city fallback.
+ */
+const getNearbyMatches = async (req, res, next) => {
+  try {
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        error: 'DatabaseUnavailable',
+        message: 'Database connection is not active.',
+      })
+    }
+
+    const { lat, lng, radiusKm, city, location, limit } = req.query
+    const coords = parseCoordinatePair(lat, lng)
+    if (coords.error) {
+      return res.status(400).json({
+        success: false,
+        error: 'ValidationError',
+        message: coords.error,
+      })
+    }
+
+    const radiusParsed = parseRadiusKm(radiusKm, 15)
+    if (radiusParsed.error) {
+      return res.status(400).json({
+        success: false,
+        error: 'ValidationError',
+        message: radiusParsed.error,
+      })
+    }
+
+    const rawCity = city || location
+    if (rawCity && rawCity !== 'All' && !VALID_LOCATIONS.includes(rawCity)) {
+      return res.status(400).json({
+        success: false,
+        error: 'ValidationError',
+        message: `Invalid city "${rawCity}". Allowed: ${VALID_LOCATIONS.join(', ')}`,
+      })
+    }
+
+    const parsedLimit = limit !== undefined && limit !== '' ? Number(limit) : 6
+    if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 20) {
+      return res.status(400).json({
+        success: false,
+        error: 'ValidationError',
+        message: 'limit must be a whole number between 1 and 20.',
+      })
+    }
+
+    const now = new Date()
+    const baseFilter = {
+      status: 'upcoming',
+      kickoffAt: { $gt: now },
+      availableSlots: { $gt: 0 },
+    }
+
+    const userPreferredCity =
+      req.user?.preferences?.matchPreferences?.city || req.user?.city || null
+    const resolvedCity =
+      rawCity && rawCity !== 'All'
+        ? rawCity
+        : userPreferredCity && VALID_LOCATIONS.includes(userPreferredCity)
+          ? userPreferredCity
+          : null
+
+    let selectedDocs = []
+    let mode = 'upcoming_fallback'
+
+    if (coords.provided) {
+      const geoDocs = await Match.find({
+        ...baseFilter,
+        coordinates: {
+          $geoWithin: {
+            $centerSphere: [[coords.lng, coords.lat], radiusParsed.radiusKm / 6371],
+          },
+        },
+      })
+        .populate('organizerId', PUBLIC_USER_FIELDS)
+        .populate('players.userId', PUBLIC_USER_FIELDS)
+        .lean()
+
+      if (geoDocs.length > 0) {
+        geoDocs.sort((a, b) => {
+          const distA = computeMatchDistanceKm(a, coords) ?? Infinity
+          const distB = computeMatchDistanceKm(b, coords) ?? Infinity
+          if (distA !== distB) return distA - distB
+          return new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime()
+        })
+        selectedDocs = geoDocs.slice(0, parsedLimit)
+        mode = 'geospatial'
+      }
+    }
+
+    if (selectedDocs.length === 0) {
+      if (resolvedCity) {
+        selectedDocs = await Match.find({ ...baseFilter, location: resolvedCity })
+          .populate('organizerId', PUBLIC_USER_FIELDS)
+          .populate('players.userId', PUBLIC_USER_FIELDS)
+          .sort({ kickoffAt: 1, _id: 1 })
+          .limit(parsedLimit)
+          .lean()
+        mode = coords.provided ? 'geospatial_empty_city_fallback' : 'city_fallback'
+      }
+
+      if (selectedDocs.length === 0) {
+        selectedDocs = await Match.find(baseFilter)
+          .populate('organizerId', PUBLIC_USER_FIELDS)
+          .populate('players.userId', PUBLIC_USER_FIELDS)
+          .sort({ kickoffAt: 1, _id: 1 })
+          .limit(parsedLimit)
+          .lean()
+        mode = coords.provided ? 'geospatial_empty' : 'upcoming_fallback'
+      }
+    }
+
+    const normalized = selectedDocs.map((m) =>
+      normalizeMatchResponse(m, now, coords.provided ? coords : null)
+    )
+
+    return res.status(200).json({
+      success: true,
+      mode,
+      radiusKm: radiusParsed.radiusKm,
+      fallbackCity: resolvedCity,
+      hasCoordinateMatches: normalized.some((m) => typeof m.distanceKm === 'number'),
+      count: normalized.length,
+      data: normalized,
+    })
+  } catch (err) {
+    return next(err)
+  }
+}
+
+/**
+ * GET /api/matches/recommended
+ * Smart transparent match recommendations tailored to the authenticated player's preferences.
+ * Never recommends cancelled, full, past, or already-joined/organized matches.
+ */
+const getRecommendedMatches = async (req, res, next) => {
+  try {
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        error: 'DatabaseUnavailable',
+        message: 'Database connection is not active.',
+      })
+    }
+
+    const { lat, lng, limit } = req.query
+    const coords = parseCoordinatePair(lat, lng)
+    if (coords.error) {
+      return res.status(400).json({
+        success: false,
+        error: 'ValidationError',
+        message: coords.error,
+      })
+    }
+
+    const parsedLimit = limit !== undefined && limit !== '' ? Number(limit) : 4
+    if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 20) {
+      return res.status(400).json({
+        success: false,
+        error: 'ValidationError',
+        message: 'limit must be a whole number between 1 and 20.',
+      })
+    }
+
+    if (!req.user || !req.user._id) {
+      return res.status(200).json({
+        success: true,
+        personalized: false,
+        count: 0,
+        data: [],
+      })
+    }
+
+    const now = new Date()
+    const matchPrefs = req.user.preferences?.matchPreferences || {}
+    const userProfile = {
+      city: matchPrefs.city || req.user.city || '',
+      preferredPosition: matchPrefs.preferredPosition || req.user.preferredPosition || '',
+      skillLevel: matchPrefs.skillLevel || req.user.skillLevel || '',
+      preferredFormat: matchPrefs.preferredFormat || '',
+    }
+
+    // Bounded query strictly excluding cancelled, full, past, already-joined, and hosted matches
+    const candidates = await Match.find({
+      status: 'upcoming',
+      kickoffAt: { $gt: now },
+      availableSlots: { $gt: 0 },
+      organizerId: { $ne: req.user._id },
+      'players.userId': { $ne: req.user._id },
+    })
+      .populate('organizerId', PUBLIC_USER_FIELDS)
+      .populate('players.userId', PUBLIC_USER_FIELDS)
+      .sort({ kickoffAt: 1, _id: 1 })
+      .limit(80)
+      .lean()
+
+    const ranked = candidates
+      .map((match) => {
+        const evalResult = scoreMatchForUser(
+          match,
+          userProfile,
+          coords.provided ? coords : null,
+          now
+        )
+        return { match, ...evalResult }
+      })
+      .filter((entry) => entry.eligible && entry.score > 0)
+      .sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score
+        const kickDiff =
+          new Date(a.match.kickoffAt).getTime() - new Date(b.match.kickoffAt).getTime()
+        if (kickDiff !== 0) return kickDiff
+        return String(a.match._id).localeCompare(String(b.match._id))
+      })
+      .slice(0, parsedLimit)
+
+    const data = ranked.map((entry) => {
+      const normalized = normalizeMatchResponse(
+        entry.match,
+        now,
+        coords.provided ? coords : null
+      )
+      normalized.recommendationScore = entry.score
+      normalized.recommendationReasons = entry.reasons
+      return normalized
+    })
+
+    return res.status(200).json({
+      success: true,
+      personalized: true,
+      count: data.length,
+      data,
     })
   } catch (err) {
     return next(err)
@@ -276,6 +468,8 @@ const createMatch = async (req, res, next) => {
       rules,
       instructions,
       amenities,
+      openPositions,
+      coordinates,
     } = req.body || {}
 
     const errors = []
@@ -355,6 +549,16 @@ const createMatch = async (req, res, next) => {
       }
     }
 
+    const parsedCoords = parseIncomingCoordinates(coordinates)
+    if (parsedCoords.error) {
+      errors.push(parsedCoords.error)
+    }
+
+    const parsedOpenPositions = parseOpenPositions(openPositions)
+    if (parsedOpenPositions.error) {
+      errors.push(parsedOpenPositions.error)
+    }
+
     if (errors.length > 0) {
       return res.status(400).json({
         success: false,
@@ -377,6 +581,8 @@ const createMatch = async (req, res, next) => {
       instructions: typeof instructions === 'string' ? instructions.trim() : '',
       ...(typeof rules === 'string' && rules.trim() !== '' && { rules: rules.trim() }),
       amenities: normalizedAmenities,
+      ...(parsedOpenPositions.provided && { openPositions: parsedOpenPositions.value }),
+      ...(parsedCoords.provided && parsedCoords.geoJson && { coordinates: parsedCoords.geoJson }),
       // Always derive organizer strictly from authenticated req.user
       organizerId: req.user._id,
       organizer: {
@@ -399,6 +605,9 @@ const createMatch = async (req, res, next) => {
     await User.findByIdAndUpdate(req.user._id, {
       $inc: { matchesOrganized: 1 },
     })
+
+    // Initialize dedicated Match Group Chat immediately on creation
+    await ensureMatchConversationForMatch(match)
 
     await match.populate('organizerId', PUBLIC_USER_FIELDS)
 
@@ -769,7 +978,7 @@ const joinMatch = async (req, res, next) => {
         session
       )
 
-      txResult = { ok: true }
+      txResult = { ok: true, updatedMatch }
     })
 
     if (!txResult || !txResult.ok) {
@@ -777,6 +986,22 @@ const joinMatch = async (req, res, next) => {
         res,
         txResult || { status: 500, error: 'ServerError', message: 'Unable to join this match.' }
       )
+    }
+
+    // Ensure group chat exists and sync joining user into participants
+    await ensureMatchConversationForMatch(txResult.updatedMatch || (await Match.findById(id).lean()))
+    const io = req.app?.get('io')
+    if (io) {
+      io.to(`user:${req.user._id}`).emit('group:membership:updated', {
+        matchId: String(id),
+        action: 'joined',
+        isMember: true,
+      })
+      io.to(`group:${id}`).emit('group:membership:updated', {
+        matchId: String(id),
+        action: 'player_joined',
+        userId: String(req.user._id),
+      })
     }
 
     const populatedMatch = await loadPopulatedMatch(id, now)
@@ -895,7 +1120,20 @@ const leaveMatch = async (req, res, next) => {
         )
       }
 
-      txResult = { ok: true }
+      // Sync group chat access removal inside transaction if organizer isn't leaving (organizer can't be in players to remove organizer)
+      const remainingIsOrganizer = String(updatedMatch.organizerId) === String(req.user._id)
+      if (!remainingIsOrganizer) {
+        await MatchConversation.updateOne(
+          { matchId: id },
+          {
+            $pull: { participants: req.user._id },
+            $unset: { [`unreadCounts.${req.user._id}`]: '' },
+          },
+          { session }
+        )
+      }
+
+      txResult = { ok: true, removedFromGroup: !remainingIsOrganizer }
     })
 
     if (!txResult || !txResult.ok) {
@@ -903,6 +1141,16 @@ const leaveMatch = async (req, res, next) => {
         res,
         txResult || { status: 500, error: 'ServerError', message: 'Unable to leave this match.' }
       )
+    }
+
+    const io = req.app?.get('io')
+    if (io && txResult.removedFromGroup) {
+      await revokeUserGroupRoomAccess(io, { matchId: id, userId: req.user._id, reason: 'left' })
+      io.to(`group:${id}`).emit('group:membership:updated', {
+        matchId: String(id),
+        action: 'player_left',
+        userId: String(req.user._id),
+      })
     }
 
     const populatedMatch = await loadPopulatedMatch(id, now)
@@ -987,9 +1235,12 @@ const updateMatch = async (req, res, next) => {
         rules,
         instructions,
         amenities,
+        openPositions,
+        coordinates,
       } = req.body || {}
 
       const updates = {}
+      const unsetUpdates = {}
       const errors = []
 
       if (title !== undefined) {
@@ -1131,6 +1382,26 @@ const updateMatch = async (req, res, next) => {
         }
       }
 
+      if (openPositions !== undefined) {
+        const parsedPos = parseOpenPositions(openPositions)
+        if (parsedPos.error) {
+          errors.push(parsedPos.error)
+        } else {
+          updates.openPositions = parsedPos.value
+        }
+      }
+
+      if (coordinates !== undefined) {
+        const parsedCoords = parseIncomingCoordinates(coordinates)
+        if (parsedCoords.error) {
+          errors.push(parsedCoords.error)
+        } else if (parsedCoords.clear) {
+          unsetUpdates.coordinates = 1
+        } else if (parsedCoords.geoJson) {
+          updates.coordinates = parsedCoords.geoJson
+        }
+      }
+
       if (errors.length > 0) {
         txResult = {
           ok: false,
@@ -1141,7 +1412,7 @@ const updateMatch = async (req, res, next) => {
         return
       }
 
-      if (Object.keys(updates).length === 0) {
+      if (Object.keys(updates).length === 0 && Object.keys(unsetUpdates).length === 0) {
         txResult = {
           ok: false,
           status: 400,
@@ -1151,9 +1422,13 @@ const updateMatch = async (req, res, next) => {
         return
       }
 
+      const updateDoc = {}
+      if (Object.keys(updates).length > 0) updateDoc.$set = updates
+      if (Object.keys(unsetUpdates).length > 0) updateDoc.$unset = unsetUpdates
+
       const updatedMatch = await Match.findByIdAndUpdate(
         id,
-        { $set: updates },
+        updateDoc,
         { new: true, runValidators: true, session }
       )
 
@@ -1171,6 +1446,13 @@ const updateMatch = async (req, res, next) => {
       ]
 
       const effectiveTitle = updates.title || existing.title
+      if (updates.title) {
+        await MatchConversation.updateOne(
+          { matchId: id },
+          { $set: { title: `${effectiveTitle} — Match Chat` } },
+          { session }
+        )
+      }
       await upsertNotificationsInTransaction(
         participantIds.map((recipientId) => ({
           recipient: recipientId,
@@ -1317,6 +1599,12 @@ const cancelMatch = async (req, res, next) => {
         session
       )
 
+      await MatchConversation.updateOne(
+        { matchId: id },
+        { $set: { status: 'archived' } },
+        { session }
+      )
+
       txResult = { ok: true }
     })
 
@@ -1325,6 +1613,15 @@ const cancelMatch = async (req, res, next) => {
         res,
         txResult || { status: 500, error: 'ServerError', message: 'Unable to cancel this match.' }
       )
+    }
+
+    const io = req.app?.get('io')
+    if (io) {
+      io.to(`group:${id}`).emit('group:membership:updated', {
+        matchId: String(id),
+        action: 'cancelled',
+        isReadOnly: true,
+      })
     }
 
     const populatedMatch = await loadPopulatedMatch(id, now)
@@ -1344,6 +1641,8 @@ const cancelMatch = async (req, res, next) => {
 
 module.exports = {
   getAllMatches,
+  getNearbyMatches,
+  getRecommendedMatches,
   getMyMatches,
   getMatchById,
   createMatch,

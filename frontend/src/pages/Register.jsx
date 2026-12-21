@@ -3,14 +3,18 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import CIcon from '@coreui/icons-react'
 import { cilUserPlus, cilWarning, cilArrowRight } from '@coreui/icons'
 import { useAuth } from '../context/useAuth'
+import GoogleAuthButton from '../components/auth/GoogleAuthButton'
 import '../components/matches/appViews.css'
 
 const CITIES = ['Thane', 'Mumbai', 'Navi Mumbai']
 const POSITIONS = ['Forward', 'Midfielder', 'Defender', 'Goalkeeper']
 const SKILLS = ['Beginner', 'Intermediate', 'Advanced']
 
+const ACCOUNT_EXISTS_MESSAGE =
+  'An account with this email already exists. Please sign in instead.'
+
 const Register = () => {
-  const { register, isAuthenticated, authLoading } = useAuth()
+  const { register, googleLogin, isAuthenticated, authLoading } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const redirectTo = location.state?.from?.pathname || '/'
@@ -25,10 +29,30 @@ const Register = () => {
     skillLevel: 'Intermediate',
   })
   const [errors, setErrors] = useState({})
-  const [submitError, setSubmitError] = useState('')
+  const [submitError, setSubmitError] = useState(() =>
+    location.state?.googleErrorCode === 'AccountExists'
+      ? location.state?.googleMessage || ACCOUNT_EXISTS_MESSAGE
+      : ''
+  )
+  const [submitErrorCode, setSubmitErrorCode] = useState(() =>
+    location.state?.googleErrorCode === 'AccountExists' ? 'AccountExists' : ''
+  )
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const preservedState = location.state?.from ? { from: location.state.from } : undefined
 
-  if (!authLoading && isAuthenticated) {
+  if (authLoading) {
+    return (
+      <div className="app-page-container auth-page-container">
+        <div className="discovery-status-state" role="status" aria-live="polite">
+          <div className="discovery-spinner" aria-hidden="true" />
+          <h2 className="empty-state-title">Restoring Session</h2>
+          <p className="empty-state-description">Checking your existing MatchDay session...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (isAuthenticated) {
     return <Navigate to={redirectTo} replace />
   }
 
@@ -53,6 +77,7 @@ const Register = () => {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setSubmitError('')
+    setSubmitErrorCode('')
     if (!validate()) return
 
     setIsSubmitting(true)
@@ -68,6 +93,7 @@ const Register = () => {
       })
       navigate(redirectTo, { replace: true })
     } catch (err) {
+      setSubmitErrorCode(err?.code || '')
       setSubmitError(err.message || 'Registration failed. Please check your details.')
     } finally {
       setIsSubmitting(false)
@@ -77,8 +103,35 @@ const Register = () => {
   const updateField = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: '' }))
-    if (submitError) setSubmitError('')
+    if (submitError) {
+      setSubmitError('')
+      setSubmitErrorCode('')
+    }
   }
+
+  const handleGoogleCredential = async (credential) => {
+    setSubmitError('')
+    setSubmitErrorCode('')
+    setIsSubmitting(true)
+    try {
+      await googleLogin(credential, { intent: 'signup' })
+      navigate(redirectTo, { replace: true })
+    } catch (err) {
+      setSubmitErrorCode(err?.code || '')
+      if (err?.code === 'AccountExists' || err?.code === 'AccountLinkingRequired') {
+        setSubmitErrorCode('AccountExists')
+        setSubmitError(ACCOUNT_EXISTS_MESSAGE)
+      } else {
+        setSubmitError(err?.message || 'Google sign up failed. Please try again.')
+      }
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const showSignInCta =
+    submitErrorCode === 'AccountExists' ||
+    (submitErrorCode === 'Conflict' && submitError.toLowerCase().includes('email'))
 
   return (
     <div className="app-page-container auth-page-container">
@@ -88,6 +141,20 @@ const Register = () => {
           <p className="page-main-subtitle">
             Join local football squads across Thane, Mumbai &amp; Navi Mumbai.
           </p>
+        </div>
+
+        <GoogleAuthButton
+          mode="signup"
+          disabled={isSubmitting}
+          onCredential={handleGoogleCredential}
+          onError={(msg) => {
+            setSubmitErrorCode('')
+            setSubmitError(msg)
+          }}
+        />
+
+        <div className="auth-or-divider" role="separator">
+          <span>OR</span>
         </div>
 
         <form onSubmit={handleSubmit} noValidate>
@@ -209,7 +276,15 @@ const Register = () => {
           {submitError && (
             <div className="form-error-banner auth-error-box" role="alert">
               <CIcon icon={cilWarning} style={{ width: '15px', height: '15px', flexShrink: 0 }} />
-              <span>{submitError}</span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span>{submitError}</span>
+                {showSignInCta && (
+                  <Link to="/login" state={preservedState} className="auth-switch-link">
+                    Go to Sign In
+                    <CIcon icon={cilArrowRight} style={{ width: '12px', height: '12px' }} />
+                  </Link>
+                )}
+              </div>
             </div>
           )}
 
@@ -225,7 +300,7 @@ const Register = () => {
 
         <div className="auth-footer-row">
           <span>Already have an account?</span>
-          <Link to="/login" state={location.state} className="auth-switch-link">
+          <Link to="/login" state={preservedState} className="auth-switch-link">
             Sign in
             <CIcon icon={cilArrowRight} style={{ width: '13px', height: '13px' }} />
           </Link>

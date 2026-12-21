@@ -9,6 +9,7 @@ import {
   cilSearch,
   cilWarning,
   cilReload,
+  cilChatBubble,
 } from '@coreui/icons'
 import { useAuth } from '../context/useAuth'
 import { useMatches } from '../context/useMatches'
@@ -167,6 +168,15 @@ const MyMatches = () => {
 
         <div className="flex items-center gap-2">
           <Link
+            to="/messages?tab=groups"
+            className="btn-modal-cancel"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          >
+            <CIcon icon={cilChatBubble} style={{ width: '13px', height: '13px' }} />
+            Squad Chats
+          </Link>
+
+          <Link
             to="/find-matches"
             className="btn-modal-cancel"
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
@@ -272,6 +282,22 @@ const MyMatches = () => {
               key={match.id}
               match={match}
               onSelect={handleSelectMatch}
+              secondaryAction={
+                <Link
+                  to={`/messages?group=${encodeURIComponent(match.id)}`}
+                  className="btn-modal-cancel"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    whiteSpace: 'nowrap',
+                    textDecoration: 'none',
+                  }}
+                >
+                  <CIcon icon={cilChatBubble} style={{ width: '13px', height: '13px' }} />
+                  Chat
+                </Link>
+              }
             />
           ))}
         </div>

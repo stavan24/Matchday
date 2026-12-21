@@ -198,6 +198,19 @@ export const normalizeMatch = (rawMatch, currentUserId = '', formatOptions = {})
     organizer: normalizeOrganizer(rawMatch),
     players,
     status: effectiveStatus,
+    openPositions: Array.isArray(rawMatch.openPositions) ? rawMatch.openPositions : [],
+    distanceKm:
+      typeof rawMatch.distanceKm === 'number' && Number.isFinite(rawMatch.distanceKm)
+        ? rawMatch.distanceKm
+        : null,
+    recommendationScore:
+      typeof rawMatch.recommendationScore === 'number' ? rawMatch.recommendationScore : null,
+    recommendationReasons: Array.isArray(rawMatch.recommendationReasons)
+      ? rawMatch.recommendationReasons
+      : [],
+    hasCoordinates:
+      Array.isArray(rawMatch.coordinates?.coordinates) &&
+      rawMatch.coordinates.coordinates.length === 2,
     isJoined,
     isOrganized,
     isFromApi: true,

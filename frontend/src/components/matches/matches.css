@@ -1197,3 +1197,287 @@
     display: inline-block;
   }
 }
+
+/* ==========================================================================
+   MISSION 10: ADVANCED DISCOVERY, NEARBY, RECOMMENDATIONS & SKELETONS
+   ========================================================================== */
+
+.discovery-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.discovery-header-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-location-active {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--md-accent);
+  background: var(--md-accent-tint);
+  color: var(--md-accent-text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.discovery-geo-notice {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--md-border);
+  background: var(--md-surface);
+  color: var(--md-text-secondary);
+  font-size: 13px;
+}
+
+.discovery-highlight-section {
+  margin-bottom: 22px;
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid var(--md-border);
+  background: var(--md-surface);
+}
+
+.discovery-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.discovery-section-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--md-text);
+}
+
+.discovery-section-sub {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--md-text-secondary);
+}
+
+.discovery-inline-note {
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px dashed var(--md-border);
+  background: var(--md-card);
+  color: var(--md-text-secondary);
+  font-size: 13.5px;
+}
+
+.nearby-controls-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nearby-radius-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--md-text-secondary);
+}
+
+.custom-filter-select.compact {
+  min-width: 96px;
+  height: 36px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.discovery-search-sort-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px auto;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 14px;
+}
+
+.sort-field-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.btn-toggle-advanced {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--md-border);
+  background: var(--md-card);
+  color: var(--md-text);
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-toggle-advanced.active,
+.btn-toggle-advanced:hover {
+  border-color: var(--md-accent);
+  color: var(--md-accent-text);
+  background: var(--md-accent-tint);
+}
+
+.discovery-advanced-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 14px;
+  margin-top: 12px;
+  border-top: 1px solid var(--md-border);
+}
+
+.match-card-venue {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: var(--md-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.match-distance-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--md-accent-tint);
+  color: var(--md-accent-text);
+  border: 1px solid var(--md-accent-border);
+}
+
+.match-slots-open {
+  color: var(--md-accent-text);
+  font-weight: 700;
+}
+
+.match-slots-full {
+  color: var(--md-danger);
+  font-weight: 700;
+}
+
+.match-reasons-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.match-reason-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--md-surface);
+  border: 1px solid var(--md-border);
+  color: var(--md-text-secondary);
+}
+
+.match-card-skeleton {
+  pointer-events: none;
+}
+
+.skeleton-pill,
+.skeleton-line,
+.skeleton-btn {
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--md-surface) 25%,
+    var(--md-border) 50%,
+    var(--md-surface) 75%
+  );
+  background-size: 200% 100%;
+  animation: md-skeleton-pulse 1.4s ease infinite;
+}
+
+.skeleton-pill {
+  width: 90px;
+  height: 22px;
+  margin-bottom: 12px;
+}
+
+.skeleton-line {
+  height: 14px;
+  margin-bottom: 10px;
+}
+
+.skeleton-title {
+  width: 82%;
+  height: 18px;
+}
+
+.skeleton-sub {
+  width: 64%;
+}
+
+.skeleton-meta {
+  width: 72%;
+  margin-bottom: 16px;
+}
+
+.skeleton-btn {
+  width: 100%;
+  height: 36px;
+}
+
+@keyframes md-skeleton-pulse {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .discovery-search-sort-row {
+    grid-template-columns: 1fr;
+  }
+
+  .discovery-advanced-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .discovery-advanced-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .find-matches-page {
+    padding: 0 2px 28px;
+  }
+
+  .discovery-highlight-section,
+  .discovery-filters-container {
+    padding: 14px;
+  }
+
+  .match-modal-header,
+  .match-modal-footer {
+    padding: 12px 14px;
+  }
+
+  .match-modal-footer > * {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

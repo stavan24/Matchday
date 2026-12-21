@@ -4,6 +4,8 @@ import { useAuth } from './useAuth'
 import { MOCK_MATCHES } from '../data/mockMatches'
 import {
   getMatches,
+  getNearbyMatchesRequest,
+  getRecommendedMatchesRequest,
   getMatchById,
   getMyMatchesRequest,
   createMatchRequest,
@@ -35,17 +37,45 @@ const INITIAL_USER = {
   notifications: true,
 }
 
+const DISCOVERY_PARAM_KEYS = [
+  'location',
+  'date',
+  'dateFrom',
+  'dateTo',
+  'timeRange',
+  'format',
+  'skill',
+  'position',
+  'status',
+  'availableOnly',
+  'minSlots',
+  'q',
+  'sort',
+  'lat',
+  'lng',
+  'radiusKm',
+  'page',
+  'limit',
+]
+
 const normalizeQueryParams = (params = {}) => {
   const clean = {}
-  const keys = ['location', 'date', 'format', 'skill', 'status', 'q']
-  keys.forEach((key) => {
+  DISCOVERY_PARAM_KEYS.forEach((key) => {
     const val = params[key]
-    if (val === undefined || val === null) return
+    if (val === undefined || val === null || val === false) return
     const str = String(val).trim()
     if (!str || str === 'All') return
     clean[key] = str
   })
   return clean
+}
+
+const INITIAL_PAGINATION = {
+  page: 1,
+  limit: 12,
+  total: 0,
+  totalPages: 1,
+  hasMore: false,
 }
 
 export const MatchProvider = ({ children }) => {
@@ -63,8 +93,24 @@ export const MatchProvider = ({ children }) => {
 
   // Real backend matches state (MongoDB)
   const [rawApiMatches, setRawApiMatches] = useState([])
+  const [matchesPagination, setMatchesPagination] = useState(INITIAL_PAGINATION)
   const [matchesLoading, setMatchesLoading] = useState(true)
   const [matchesError, setMatchesError] = useState(null)
+
+  const [rawNearbyMatches, setRawNearbyMatches] = useState([])
+  const [nearbyMeta, setNearbyMeta] = useState({
+    mode: 'upcoming_fallback',
+    radiusKm: 15,
+    fallbackCity: null,
+    hasCoordinateMatches: false,
+  })
+  const [nearbyLoading, setNearbyLoading] = useState(false)
+  const [nearbyError, setNearbyError] = useState(null)
+
+  const [rawRecommendedMatches, setRawRecommendedMatches] = useState([])
+  const [recommendedPersonalized, setRecommendedPersonalized] = useState(false)
+  const [recommendedLoading, setRecommendedLoading] = useState(false)
+  const [recommendedError, setRecommendedError] = useState(null)
 
   const [rawMyMatches, setRawMyMatches] = useState([])
   const [myMatchesLoading, setMyMatchesLoading] = useState(false)
@@ -74,6 +120,14 @@ export const MatchProvider = ({ children }) => {
     () => normalizeMatches(rawApiMatches, currentUserId, formatOptions),
     [rawApiMatches, currentUserId, formatOptions]
   )
+  const nearbyMatches = useMemo(
+    () => normalizeMatches(rawNearbyMatches, currentUserId, formatOptions),
+    [rawNearbyMatches, currentUserId, formatOptions]
+  )
+  const recommendedMatches = useMemo(
+    () => normalizeMatches(rawRecommendedMatches, currentUserId, formatOptions),
+    [rawRecommendedMatches, currentUserId, formatOptions]
+  )
   const myMatches = useMemo(
     () => normalizeMatches(rawMyMatches, currentUserId, formatOptions),
     [rawMyMatches, currentUserId, formatOptions]
@@ -81,6 +135,8 @@ export const MatchProvider = ({ children }) => {
 
   const isMountedRef = useRef(true)
   const activeFetchControllerRef = useRef(null)
+  const activeNearbyControllerRef = useRef(null)
+  const activeRecommendedControllerRef = useRef(null)
   const inFlightQueryKeyRef = useRef(null)
   const lastCompletedQueryKeyRef = useRef(null)
   const lastParamsRef = useRef({})
@@ -116,7 +172,19 @@ export const MatchProvider = ({ children }) => {
       const payload = await getMatches(cleanParams, { signal: controller.signal })
       if (controller.signal.aborted || !isMountedRef.current) return
 
-      setRawApiMatches(Array.isArray(payload?.data) ? payload.data : [])
+      const docs = Array.isArray(payload?.data) ? payload.data : []
+      setRawApiMatches(docs)
+      if (payload?.pagination) {
+        setMatchesPagination(payload.pagination)
+      } else {
+        setMatchesPagination({
+          page: 1,
+          limit: docs.length || 12,
+          total: docs.length,
+          totalPages: 1,
+          hasMore: false,
+        })
+      }
       lastCompletedQueryKeyRef.current = queryKey
       setMatchesError(null)
       setMatchesLoading(false)
@@ -143,6 +211,85 @@ export const MatchProvider = ({ children }) => {
     },
     [fetchMatches]
   )
+
+  const fetchNearbyMatches = useCallback(async (params = {}) => {
+    if (activeNearbyControllerRef.current) {
+      activeNearbyControllerRef.current.abort()
+    }
+    const controller = new AbortController()
+    activeNearbyControllerRef.current = controller
+    setNearbyLoading(true)
+    setNearbyError(null)
+
+    try {
+      const clean = {}
+      ;['lat', 'lng', 'radiusKm', 'city', 'location', 'limit'].forEach((k) => {
+        if (params[k] !== undefined && params[k] !== null && String(params[k]).trim() !== '') {
+          clean[k] = String(params[k]).trim()
+        }
+      })
+      const payload = await getNearbyMatchesRequest(clean, { signal: controller.signal })
+      if (controller.signal.aborted || !isMountedRef.current) return null
+
+      setRawNearbyMatches(Array.isArray(payload?.data) ? payload.data : [])
+      setNearbyMeta({
+        mode: payload?.mode || 'upcoming_fallback',
+        radiusKm: payload?.radiusKm ?? 15,
+        fallbackCity: payload?.fallbackCity || null,
+        hasCoordinateMatches: Boolean(payload?.hasCoordinateMatches),
+      })
+      setNearbyLoading(false)
+      return payload
+    } catch (err) {
+      if (err.name === 'AbortError' || controller.signal.aborted || !isMountedRef.current) {
+        return null
+      }
+      setNearbyError(err.message || 'Unable to load nearby matches.')
+      setNearbyLoading(false)
+      return null
+    } finally {
+      if (activeNearbyControllerRef.current === controller) {
+        activeNearbyControllerRef.current = null
+      }
+    }
+  }, [])
+
+  const fetchRecommendedMatches = useCallback(async (params = {}) => {
+    if (activeRecommendedControllerRef.current) {
+      activeRecommendedControllerRef.current.abort()
+    }
+    const controller = new AbortController()
+    activeRecommendedControllerRef.current = controller
+    setRecommendedLoading(true)
+    setRecommendedError(null)
+
+    try {
+      const clean = {}
+      ;['lat', 'lng', 'limit'].forEach((k) => {
+        if (params[k] !== undefined && params[k] !== null && String(params[k]).trim() !== '') {
+          clean[k] = String(params[k]).trim()
+        }
+      })
+      const payload = await getRecommendedMatchesRequest(clean, { signal: controller.signal })
+      if (controller.signal.aborted || !isMountedRef.current) return null
+
+      setRawRecommendedMatches(Array.isArray(payload?.data) ? payload.data : [])
+      setRecommendedPersonalized(Boolean(payload?.personalized))
+      setRecommendedLoading(false)
+      return payload
+    } catch (err) {
+      if (err.name === 'AbortError' || controller.signal.aborted || !isMountedRef.current) {
+        return null
+      }
+      setRecommendedError(err.message || 'Unable to load recommended matches.')
+      setRecommendedLoading(false)
+      return null
+    } finally {
+      if (activeRecommendedControllerRef.current === controller) {
+        activeRecommendedControllerRef.current = null
+      }
+    }
+  }, [])
 
   const fetchMyMatches = useCallback(
     async (options = {}) => {
@@ -544,10 +691,21 @@ export const MatchProvider = ({ children }) => {
     <MatchContext.Provider
       value={{
         apiMatches,
+        matchesPagination,
         matchesLoading,
         matchesError,
         fetchMatches,
         refreshMatches,
+        nearbyMatches,
+        nearbyMeta,
+        nearbyLoading,
+        nearbyError,
+        fetchNearbyMatches,
+        recommendedMatches,
+        recommendedPersonalized,
+        recommendedLoading,
+        recommendedError,
+        fetchRecommendedMatches,
         fetchMatchById,
         myMatches,
         myMatchesLoading,

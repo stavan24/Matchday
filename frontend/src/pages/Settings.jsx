@@ -23,6 +23,7 @@ import {
 import { useAuth } from '../context/useAuth'
 import { useTheme } from '../context/useTheme'
 import { getMyMatchesRequest, getNotificationsRequest } from '../services/api'
+import GoogleAuthButton from '../components/auth/GoogleAuthButton'
 import '../components/matches/matches.css'
 import '../components/matches/appViews.css'
 
@@ -97,6 +98,8 @@ const SettingsCenterContent = ({ user }) => {
     updateProfile,
     updatePreferences,
     changePassword,
+    linkGoogleAccount,
+    unlinkGoogleAccount,
     logout,
     logoutAllDevices,
     deleteAccount,
@@ -127,6 +130,10 @@ const SettingsCenterContent = ({ user }) => {
     matchUpdated: prefs.notifications?.matchUpdated ?? true,
     matchCancelled: prefs.notifications?.matchCancelled ?? true,
     joinSuccess: prefs.notifications?.joinSuccess ?? true,
+    newFollower: prefs.notifications?.newFollower ?? true,
+    messageRequests: prefs.notifications?.messageRequests ?? true,
+    messageAccepted: prefs.notifications?.messageAccepted ?? true,
+    newMessages: prefs.notifications?.newMessages ?? true,
     badge: prefs.notifications?.badge ?? true,
     sound: prefs.notifications?.sound ?? false,
   }))
@@ -194,12 +201,14 @@ const SettingsCenterContent = ({ user }) => {
     }
   }
 
+  const hasLocalPassword = user?.hasPassword !== false
+
   const handlePasswordSubmit = async (e) => {
     e.preventDefault()
     if (savingSection) return
     setBanner({ type: '', message: '' })
 
-    if (!pwForm.currentPassword) {
+    if (hasLocalPassword && !pwForm.currentPassword) {
       notifyResult('error', 'Please enter your current password.')
       return
     }
@@ -215,11 +224,16 @@ const SettingsCenterContent = ({ user }) => {
     setSavingSection('security-password')
     try {
       await changePassword({
-        currentPassword: pwForm.currentPassword,
+        ...(hasLocalPassword ? { currentPassword: pwForm.currentPassword } : {}),
         newPassword: pwForm.newPassword,
       })
       setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' })
-      notifyResult('success', 'Password changed successfully.')
+      notifyResult(
+        'success',
+        hasLocalPassword
+          ? 'Password changed successfully.'
+          : 'Account password set. You can now sign in with email/password as well.'
+      )
     } catch (err) {
       notifyResult('error', err.message || 'Unable to change password.')
     } finally {
@@ -270,14 +284,16 @@ const SettingsCenterContent = ({ user }) => {
       notifyResult('error', 'Please type DELETE in the confirmation box.')
       return
     }
-    if (!deletePassword) {
+    if (hasLocalPassword && !deletePassword) {
       notifyResult('error', 'Please enter your current password to confirm deletion.')
       return
     }
 
     setSavingSection('account-delete')
     try {
-      await deleteAccount(deletePassword)
+      await deleteAccount(
+        hasLocalPassword ? { password: deletePassword } : { confirmText: 'DELETE' }
+      )
       navigate('/')
     } catch (err) {
       notifyResult('error', err.message || 'Unable to delete account.')
@@ -443,6 +459,38 @@ const SettingsCenterContent = ({ user }) => {
                 checked={notifDraft.joinSuccess}
                 disabled={!notifDraft.enabled}
                 onChange={(val) => setNotifDraft((p) => ({ ...p, joinSuccess: val }))}
+              />
+              <ToggleRow
+                id="notif-new-follower"
+                title="New Followers"
+                description="Notify you when another MatchDay player starts following your profile."
+                checked={notifDraft.newFollower}
+                disabled={!notifDraft.enabled}
+                onChange={(val) => setNotifDraft((p) => ({ ...p, newFollower: val }))}
+              />
+              <ToggleRow
+                id="notif-msg-requests"
+                title="Message Requests"
+                description="Notify you when a player sends a first-time direct message request."
+                checked={notifDraft.messageRequests}
+                disabled={!notifDraft.enabled}
+                onChange={(val) => setNotifDraft((p) => ({ ...p, messageRequests: val }))}
+              />
+              <ToggleRow
+                id="notif-msg-accepted"
+                title="Message Request Accepted"
+                description="Notify you when a player accepts your direct message request."
+                checked={notifDraft.messageAccepted}
+                disabled={!notifDraft.enabled}
+                onChange={(val) => setNotifDraft((p) => ({ ...p, messageAccepted: val }))}
+              />
+              <ToggleRow
+                id="notif-new-messages"
+                title="New Direct Messages"
+                description="Notify you when an accepted direct conversation has new messages."
+                checked={notifDraft.newMessages}
+                disabled={!notifDraft.enabled}
+                onChange={(val) => setNotifDraft((p) => ({ ...p, newMessages: val }))}
               />
             </div>
 
@@ -776,7 +824,7 @@ const SettingsCenterContent = ({ user }) => {
               <h3 className="settings-group-heading">Profile Information &amp; Activity Visibility</h3>
               <ToggleRow
                 id="priv-bio-city"
-                title="Show City &amp; Bio on Public Profile"
+                title="Show City & Bio on Public Profile"
                 description="Allow other viewers to see your home city and player bio on /players/:id."
                 checked={privacyDraft.showLocationAndBio}
                 onChange={(val) => setPrivacyDraft((p) => ({ ...p, showLocationAndBio: val }))}
@@ -824,22 +872,31 @@ const SettingsCenterContent = ({ user }) => {
             </p>
 
             <form onSubmit={handlePasswordSubmit} className="settings-group-block">
-              <h3 className="settings-group-heading">Change Password</h3>
-              <div className="form-field-group">
-                <label className="form-label" htmlFor="sec-current-pw">
-                  Current Password
-                </label>
-                <input
-                  id="sec-current-pw"
-                  type="password"
-                  className="form-input"
-                  value={pwForm.currentPassword}
-                  onChange={(e) =>
-                    setPwForm((p) => ({ ...p, currentPassword: e.target.value }))
-                  }
-                  autoComplete="current-password"
-                />
-              </div>
+              <h3 className="settings-group-heading">
+                {hasLocalPassword ? 'Change Password' : 'Set Account Password'}
+              </h3>
+              {!hasLocalPassword && (
+                <p className="settings-panel-subtitle" style={{ marginBottom: '12px' }}>
+                  You signed up with Google. Optionally add a password so you can also sign in with email and password.
+                </p>
+              )}
+              {hasLocalPassword && (
+                <div className="form-field-group">
+                  <label className="form-label" htmlFor="sec-current-pw">
+                    Current Password
+                  </label>
+                  <input
+                    id="sec-current-pw"
+                    type="password"
+                    className="form-input"
+                    value={pwForm.currentPassword}
+                    onChange={(e) =>
+                      setPwForm((p) => ({ ...p, currentPassword: e.target.value }))
+                    }
+                    autoComplete="current-password"
+                  />
+                </div>
+              )}
 
               <div className="form-grid-2">
                 <div className="form-field-group">
@@ -880,7 +937,11 @@ const SettingsCenterContent = ({ user }) => {
               >
                 <CIcon icon={cilLockLocked} style={{ width: '15px', height: '15px' }} />
                 <span>
-                  {savingSection === 'security-password' ? 'Updating Password...' : 'Update Password'}
+                  {savingSection === 'security-password'
+                    ? 'Updating Password...'
+                    : hasLocalPassword
+                      ? 'Update Password'
+                      : 'Set Password'}
                 </span>
               </button>
             </form>
@@ -890,20 +951,85 @@ const SettingsCenterContent = ({ user }) => {
               <div className="profile-info-list" style={{ marginBottom: '14px' }}>
                 <div className="profile-info-row">
                   <span className="profile-info-label">Current Session</span>
-                  <span className="profile-info-value">Authenticated via Bearer JWT</span>
+                  <span className="profile-info-value">Persistent HttpOnly Cookie &amp; JWT</span>
                 </div>
                 <div className="profile-info-row">
-                  <span className="profile-info-label">Password Storage</span>
-                  <span className="profile-info-value">Bcrypt salted hash</span>
+                  <span className="profile-info-label">Password Authentication</span>
+                  <span className="profile-info-value">
+                    {hasLocalPassword ? 'Enabled (bcrypt salted hash)' : 'Not configured yet'}
+                  </span>
+                </div>
+                <div className="profile-info-row">
+                  <span className="profile-info-label">Google Sign-In</span>
+                  <span className="profile-info-value">
+                    {user?.googleLinked ? 'Connected' : 'Not connected'}
+                  </span>
                 </div>
               </div>
+
+              {!user?.googleLinked ? (
+                <div style={{ marginBottom: '16px', maxWidth: '380px' }}>
+                  <GoogleAuthButton
+                    mode="link"
+                    disabled={Boolean(savingSection)}
+                    onCredential={async (credential) => {
+                      setSavingSection('security-link-google')
+                      try {
+                        const res = await linkGoogleAccount(credential)
+                        notifyResult('success', res?.message || 'Google account linked successfully.')
+                      } catch (err) {
+                        notifyResult('error', err?.message || 'Unable to link Google account.')
+                      } finally {
+                        setSavingSection('')
+                      }
+                    }}
+                    onError={(msg) => notifyResult('error', msg)}
+                  />
+                </div>
+              ) : (
+                <div style={{ marginBottom: '16px' }}>
+                  {!hasLocalPassword && (
+                    <p className="form-hint" style={{ marginBottom: '8px' }}>
+                      Set a password above before disconnecting Google so you do not get locked out of your account.
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-modal-cancel profile-action-link"
+                    disabled={Boolean(savingSection) || !hasLocalPassword}
+                    onClick={async () => {
+                      setSavingSection('security-unlink-google')
+                      try {
+                        const res = await unlinkGoogleAccount()
+                        notifyResult(
+                          'success',
+                          res?.message || 'Google account disconnected successfully.'
+                        )
+                      } catch (err) {
+                        notifyResult(
+                          'error',
+                          err?.message || 'Unable to disconnect Google account.'
+                        )
+                      } finally {
+                        setSavingSection('')
+                      }
+                    }}
+                  >
+                    <span>
+                      {savingSection === 'security-unlink-google'
+                        ? 'Disconnecting...'
+                        : 'Disconnect Google'}
+                    </span>
+                  </button>
+                </div>
+              )}
 
               <div className="settings-panel-footer-row">
                 <button
                   type="button"
                   className="btn-modal-cancel profile-action-link"
-                  onClick={() => {
-                    logout()
+                  onClick={async () => {
+                    await logout()
                     navigate('/login')
                   }}
                 >
@@ -1001,7 +1127,7 @@ const SettingsCenterContent = ({ user }) => {
                 upcoming joined matches, and cancels upcoming matches you host. This cannot be undone.
               </p>
 
-              <div className="form-grid-2">
+              <div className={hasLocalPassword ? 'form-grid-2' : ''}>
                 <div className="form-field-group">
                   <label className="form-label" htmlFor="del-confirm">
                     Type DELETE to confirm
@@ -1016,19 +1142,21 @@ const SettingsCenterContent = ({ user }) => {
                   />
                 </div>
 
-                <div className="form-field-group">
-                  <label className="form-label" htmlFor="del-pw">
-                    Current Password
-                  </label>
-                  <input
-                    id="del-pw"
-                    type="password"
-                    className="form-input"
-                    value={deletePassword}
-                    onChange={(e) => setDeletePassword(e.target.value)}
-                    placeholder="Enter your password"
-                  />
-                </div>
+                {hasLocalPassword && (
+                  <div className="form-field-group">
+                    <label className="form-label" htmlFor="del-pw">
+                      Current Password
+                    </label>
+                    <input
+                      id="del-pw"
+                      type="password"
+                      className="form-input"
+                      value={deletePassword}
+                      onChange={(e) => setDeletePassword(e.target.value)}
+                      placeholder="Enter your password"
+                    />
+                  </div>
+                )}
               </div>
 
               <button
@@ -1300,7 +1428,7 @@ const Settings = () => {
       </div>
 
       <SettingsCenterContent
-        key={`${user?.id || 'guest'}_${user?.updatedAt || ''}`}
+        key={user?.id || 'guest'}
         user={user}
       />
     </div>

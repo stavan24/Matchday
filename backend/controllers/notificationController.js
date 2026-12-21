@@ -40,6 +40,8 @@ const formatNotification = (doc) => {
     title: doc.title,
     message: doc.message,
     match,
+    conversationId: doc.conversationId ? String(doc.conversationId) : null,
+    conversationType: doc.conversationType || null,
     isRead: Boolean(doc.isRead),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,

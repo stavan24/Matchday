@@ -8,6 +8,9 @@ const VALID_VISIBILITIES = ['public', 'players', 'private']
 const VALID_TIME_FORMATS = ['12h', '24h']
 const VALID_DATE_FORMATS = ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD']
 const VALID_TIMEZONES = ['Asia/Kolkata', 'UTC', 'Europe/London', 'America/New_York']
+const VALID_FEET = ['Right', 'Left', 'Both', 'Unspecified']
+const VALID_AVAILABILITY_STATUSES = ['available', 'unavailable']
+const VALID_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 const buildSafePreferences = (user = {}) => {
   const raw = user?.preferences && typeof user.preferences === 'object' ? user.preferences : {}
@@ -42,6 +45,10 @@ const buildSafePreferences = (user = {}) => {
       matchUpdated: notif.matchUpdated !== undefined ? Boolean(notif.matchUpdated) : true,
       matchCancelled: notif.matchCancelled !== undefined ? Boolean(notif.matchCancelled) : true,
       joinSuccess: notif.joinSuccess !== undefined ? Boolean(notif.joinSuccess) : true,
+      newFollower: notif.newFollower !== undefined ? Boolean(notif.newFollower) : true,
+      messageRequests: notif.messageRequests !== undefined ? Boolean(notif.messageRequests) : true,
+      messageAccepted: notif.messageAccepted !== undefined ? Boolean(notif.messageAccepted) : true,
+      newMessages: notif.newMessages !== undefined ? Boolean(notif.newMessages) : true,
       badge: notif.badge !== undefined ? Boolean(notif.badge) : true,
       sound: notif.sound !== undefined ? Boolean(notif.sound) : false,
     },
@@ -103,6 +110,36 @@ const buildSafePreferences = (user = {}) => {
   }
 }
 
+const buildSafeAvailability = (user = {}) => {
+  const raw =
+    user?.availability && typeof user.availability === 'object' ? user.availability : {}
+  const prefs = buildSafePreferences(user).matchPreferences
+
+  const status = VALID_AVAILABILITY_STATUSES.includes(raw.status) ? raw.status : 'available'
+  const preferredDays = Array.isArray(raw.preferredDays)
+    ? [...new Set(raw.preferredDays.filter((d) => VALID_WEEKDAYS.includes(d)))]
+    : []
+
+  return {
+    status,
+    preferredDays,
+    preferredPosition: VALID_POSITIONS.includes(raw.preferredPosition)
+      ? raw.preferredPosition
+      : VALID_POSITIONS.includes(user?.preferredPosition)
+        ? user.preferredPosition
+        : prefs.preferredPosition,
+    preferredCity: VALID_CITIES.includes(raw.preferredCity)
+      ? raw.preferredCity
+      : VALID_CITIES.includes(user?.city)
+        ? user.city
+        : prefs.city,
+    preferredFormat: VALID_FORMATS.includes(raw.preferredFormat)
+      ? raw.preferredFormat
+      : prefs.preferredFormat,
+    updatedAt: raw.updatedAt || null,
+  }
+}
+
 module.exports = {
   VALID_CITIES,
   VALID_POSITIONS,
@@ -114,5 +151,9 @@ module.exports = {
   VALID_TIME_FORMATS,
   VALID_DATE_FORMATS,
   VALID_TIMEZONES,
+  VALID_FEET,
+  VALID_AVAILABILITY_STATUSES,
+  VALID_WEEKDAYS,
   buildSafePreferences,
+  buildSafeAvailability,
 }

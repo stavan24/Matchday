@@ -19,6 +19,10 @@ const TYPE_LABELS = {
   MATCH_UPDATED: 'Match Updated',
   MATCH_CANCELLED: 'Match Cancelled',
   JOIN_SUCCESS: 'Slot Reserved',
+  NEW_FOLLOWER: 'New Follower',
+  NEW_MESSAGE_REQUEST: 'Message Request',
+  MESSAGE_REQUEST_ACCEPTED: 'Request Accepted',
+  NEW_MESSAGE: 'New Message',
 }
 
 const formatRelativeTime = (isoDate) => {
@@ -73,7 +77,15 @@ const Notifications = () => {
       markAsRead(notification.id).catch(() => {})
     }
 
-    if (notification.match?.id) {
+    if (notification.conversationId) {
+      if (notification.type === 'NEW_MESSAGE_REQUEST') {
+        navigate(`/messages?dm=${encodeURIComponent(notification.conversationId)}&tab=requests`)
+      } else if (notification.conversationType === 'group' && notification.match?.id) {
+        navigate(`/messages?group=${encodeURIComponent(notification.match.id)}`)
+      } else {
+        navigate(`/messages?dm=${encodeURIComponent(notification.conversationId)}`)
+      }
+    } else if (notification.match?.id) {
       navigate(`/find-matches?matchId=${encodeURIComponent(notification.match.id)}`)
     } else if (notification.actor?.id) {
       navigate(`/players/${encodeURIComponent(notification.actor.id)}`)

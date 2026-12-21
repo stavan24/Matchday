@@ -57,6 +57,9 @@ const CreateMatch = () => {
     rules: 'Astro turf shoes only. Arrive 15 minutes prior to kickoff.',
     instructions: '',
     amenities: ['Bibs Provided', 'Match Ball', 'Drinking Water'],
+    openPositions: [],
+    lat: '',
+    lng: '',
   })
 
   const [errors, setErrors] = useState({})
@@ -81,6 +84,19 @@ const CreateMatch = () => {
       format: newFormat,
       totalCapacity: formatConfig ? formatConfig.defaultCapacity : prev.totalCapacity,
     }))
+  }
+
+  // Handle Open Positions toggle (optional squad preference)
+  const toggleOpenPosition = (pos) => {
+    setFormData((prev) => {
+      const exists = prev.openPositions.includes(pos)
+      return {
+        ...prev,
+        openPositions: exists
+          ? prev.openPositions.filter((p) => p !== pos)
+          : [...prev.openPositions, pos],
+      }
+    })
   }
 
   // Handle Amenities toggle
@@ -172,6 +188,14 @@ const CreateMatch = () => {
         rules: formData.rules.trim(),
         instructions: formData.instructions.trim(),
         amenities: formData.amenities,
+        openPositions: formData.openPositions,
+        ...(formData.lat !== '' &&
+          formData.lng !== '' && {
+            coordinates: {
+              lat: Number(formData.lat),
+              lng: Number(formData.lng),
+            },
+          }),
       })
 
       setSuccessToast(true)
@@ -492,6 +516,47 @@ const CreateMatch = () => {
                 value={formData.rules}
                 onChange={(e) => setFormData({ ...formData, rules: e.target.value })}
               />
+            </div>
+
+            <div className="form-field-group">
+              <label className="form-label">Positions Needed (Optional — leave unchecked for all positions)</label>
+              <div className="amenities-checkbox-grid">
+                {['Forward', 'Midfielder', 'Defender', 'Goalkeeper'].map((pos) => (
+                  <label key={pos} className="amenity-checkbox-label">
+                    <input
+                      type="checkbox"
+                      checked={formData.openPositions.includes(pos)}
+                      onChange={() => toggleOpenPosition(pos)}
+                    />
+                    <span>{pos}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="form-grid-2">
+              <div className="form-field-group">
+                <label className="form-label">Venue Latitude (Optional)</label>
+                <input
+                  type="number"
+                  step="any"
+                  className="form-input"
+                  placeholder="e.g. 19.2542"
+                  value={formData.lat}
+                  onChange={(e) => setFormData({ ...formData, lat: e.target.value })}
+                />
+              </div>
+              <div className="form-field-group">
+                <label className="form-label">Venue Longitude (Optional)</label>
+                <input
+                  type="number"
+                  step="any"
+                  className="form-input"
+                  placeholder="e.g. 72.9803"
+                  value={formData.lng}
+                  onChange={(e) => setFormData({ ...formData, lng: e.target.value })}
+                />
+              </div>
             </div>
 
             <div className="form-field-group">

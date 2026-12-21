@@ -21,17 +21,33 @@ const Dashboard = () => {
   const navigate = useNavigate()
   const { setFilter } = useMatches()
 
-  // Close dropdown on outside click
+  // Close dropdown on outside click or Escape key
   useEffect(() => {
     if (!openDropdown) return
-    const handleClickOutside = (e) => {
+    const handleOutside = (e) => {
       if (!e.target.closest('.finder-field')) {
         setOpenDropdown(null)
       }
     }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setOpenDropdown(null)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleEsc)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleEsc)
+    }
   }, [openDropdown])
+
+  const handleTriggerKeyDown = (field) => (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      setOpenDropdown((prev) => (prev === field ? null : field))
+    } else if (e.key === 'Escape') {
+      setOpenDropdown(null)
+    }
+  }
 
   const handleSearch = () => {
     setFilter({
@@ -95,7 +111,12 @@ const Dashboard = () => {
             <label>Location</label>
 
             <div
+              role="button"
+              tabIndex={0}
+              aria-expanded={openDropdown === 'location'}
+              aria-haspopup="listbox"
               className="finder-select"
+              onKeyDown={handleTriggerKeyDown('location')}
               onClick={() =>
                 setOpenDropdown(
                   openDropdown === 'location' ? null : 'location'
@@ -159,7 +180,12 @@ const Dashboard = () => {
             <label>Date</label>
 
             <div
+              role="button"
+              tabIndex={0}
+              aria-expanded={openDropdown === 'date'}
+              aria-haspopup="listbox"
               className="finder-select"
+              onKeyDown={handleTriggerKeyDown('date')}
               onClick={() =>
                 setOpenDropdown(
                   openDropdown === 'date' ? null : 'date'
@@ -223,7 +249,12 @@ const Dashboard = () => {
             <label>Format</label>
 
             <div
+              role="button"
+              tabIndex={0}
+              aria-expanded={openDropdown === 'format'}
+              aria-haspopup="listbox"
               className="finder-select"
+              onKeyDown={handleTriggerKeyDown('format')}
               onClick={() =>
                 setOpenDropdown(
                   openDropdown === 'format' ? null : 'format'
@@ -287,7 +318,12 @@ const Dashboard = () => {
             <label>Skill Level</label>
 
             <div
+              role="button"
+              tabIndex={0}
+              aria-expanded={openDropdown === 'skill'}
+              aria-haspopup="listbox"
               className="finder-select"
+              onKeyDown={handleTriggerKeyDown('skill')}
               onClick={() =>
                 setOpenDropdown(
                   openDropdown === 'skill' ? null : 'skill'

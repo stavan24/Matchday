@@ -35,6 +35,36 @@ const playerSubSchema = new mongoose.Schema(
   { _id: true }
 )
 
+const geoPointSchema = new mongoose.Schema(
+  {
+    type: {
+      type: String,
+      enum: ['Point'],
+      required: true,
+    },
+    coordinates: {
+      type: [Number],
+      required: true,
+      validate: {
+        validator: (coords) => {
+          if (!Array.isArray(coords) || coords.length !== 2) return false
+          const [lng, lat] = coords
+          return (
+            Number.isFinite(lng) &&
+            lng >= -180 &&
+            lng <= 180 &&
+            Number.isFinite(lat) &&
+            lat >= -90 &&
+            lat <= 90
+          )
+        },
+        message: 'Coordinates must be valid [longitude, latitude] numbers.',
+      },
+    },
+  },
+  { _id: false }
+)
+
 const matchSchema = new mongoose.Schema(
   {
     // Basic match information
@@ -64,6 +94,10 @@ const matchSchema = new mongoose.Schema(
         values: ['Thane', 'Mumbai', 'Navi Mumbai'],
         message: '{VALUE} is not a supported location',
       },
+    },
+    coordinates: {
+      type: geoPointSchema,
+      default: undefined,
     },
     kickoffAt: {
       type: Date,
@@ -117,6 +151,18 @@ const matchSchema = new mongoose.Schema(
     amenities: {
       type: [String],
       default: ['Bibs Provided', 'Match Ball', 'Drinking Water'],
+    },
+    openPositions: {
+      type: [
+        {
+          type: String,
+          enum: {
+            values: ['Forward', 'Midfielder', 'Defender', 'Goalkeeper'],
+            message: '{VALUE} is not a valid open position',
+          },
+        },
+      ],
+      default: [],
     },
 
     // Organizer reference + display snapshot
@@ -266,17 +312,27 @@ const matchSchema = new mongoose.Schema(
   }
 )
 
-// Keep availableSlots synchronized with totalCapacity and registeredPlayers on document saves
+// Keep availableSlots synchronized and strip incomplete GeoJSON coordinates
 matchSchema.pre('validate', function () {
   if (this.totalCapacity !== undefined && this.registeredPlayers !== undefined) {
     this.availableSlots = this.totalCapacity - this.registeredPlayers
   }
+  if (
+    this.coordinates &&
+    (!Array.isArray(this.coordinates.coordinates) || this.coordinates.coordinates.length === 0)
+  ) {
+    this.coordinates = undefined
+  }
 })
 
-// Indexes for discovery, calendar, organizer, participant, and search queries
+// Indexes for discovery, calendar, organizer, participant, geospatial, and sorted pagination queries
 matchSchema.index({ location: 1, kickoffAt: 1, format: 1, skill: 1 })
 matchSchema.index({ organizerId: 1, status: 1 })
 matchSchema.index({ 'players.userId': 1, status: 1 })
+matchSchema.index({ status: 1, kickoffAt: 1, availableSlots: 1 })
+matchSchema.index({ createdAt: -1, _id: -1 })
+matchSchema.index({ availableSlots: -1, kickoffAt: 1, _id: 1 })
+matchSchema.index({ coordinates: '2dsphere' }, { sparse: true })
 matchSchema.index({ title: 'text', venue: 'text', description: 'text' })
 
 const Match = mongoose.model('Match', matchSchema)

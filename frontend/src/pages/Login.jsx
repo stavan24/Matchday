@@ -3,26 +3,49 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import CIcon from '@coreui/icons-react'
 import { cilLockLocked, cilWarning, cilArrowRight } from '@coreui/icons'
 import { useAuth } from '../context/useAuth'
+import GoogleAuthButton from '../components/auth/GoogleAuthButton'
 import '../components/matches/appViews.css'
 
+const ACCOUNT_LINKING_MESSAGE =
+  'An account already exists with this email. Sign in using your email and password, then connect Google from Settings → Security.'
+
 const Login = () => {
-  const { login, isAuthenticated, authLoading, authError, clearAuthError } = useAuth()
+  const { login, googleLogin, isAuthenticated, authLoading, authError, clearAuthError } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const redirectTo = location.state?.from?.pathname || '/'
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [formError, setFormError] = useState('')
+  const [formError, setFormError] = useState(() =>
+    location.state?.googleMessage || ''
+  )
+  const [errorCode, setErrorCode] = useState(() =>
+    location.state?.googleErrorCode || ''
+  )
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const preservedState = location.state?.from ? { from: location.state.from } : undefined
 
-  if (!authLoading && isAuthenticated) {
+  if (authLoading) {
+    return (
+      <div className="app-page-container auth-page-container">
+        <div className="discovery-status-state" role="status" aria-live="polite">
+          <div className="discovery-spinner" aria-hidden="true" />
+          <h2 className="empty-state-title">Restoring Session</h2>
+          <p className="empty-state-description">Checking your existing MatchDay session...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (isAuthenticated) {
     return <Navigate to={redirectTo} replace />
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setFormError('')
+    setErrorCode('')
     clearAuthError()
 
     if (!email.trim() || !password) {
@@ -35,12 +58,34 @@ const Login = () => {
       await login({ email: email.trim(), password })
       navigate(redirectTo, { replace: true })
     } catch (err) {
+      setErrorCode(err?.code || '')
       setFormError(err.message || 'Sign in failed. Please check your credentials.')
     } finally {
       setIsSubmitting(false)
     }
   }
 
+  const handleGoogleCredential = async (credential) => {
+    setFormError('')
+    setErrorCode('')
+    clearAuthError()
+    setIsSubmitting(true)
+    try {
+      await googleLogin(credential, { intent: 'signin' })
+      navigate(redirectTo, { replace: true })
+    } catch (err) {
+      setErrorCode(err?.code || '')
+      if (err?.code === 'AccountLinkingRequired') {
+        setFormError(ACCOUNT_LINKING_MESSAGE)
+      } else {
+        setFormError(err?.message || 'Google sign in failed. Please try again.')
+      }
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const effectiveCode = errorCode
   const displayedError = formError || authError
 
   return (
@@ -51,6 +96,20 @@ const Login = () => {
           <p className="page-main-subtitle">
             Access your player profile, hosted matches, and upcoming squad sessions.
           </p>
+        </div>
+
+        <GoogleAuthButton
+          mode="signin"
+          disabled={isSubmitting}
+          onCredential={handleGoogleCredential}
+          onError={(msg) => {
+            setErrorCode('')
+            setFormError(msg)
+          }}
+        />
+
+        <div className="auth-or-divider" role="separator">
+          <span>OR</span>
         </div>
 
         <form onSubmit={handleSubmit} noValidate>
@@ -67,8 +126,9 @@ const Login = () => {
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value)
-                if (displayedError) {
+                if (displayedError && effectiveCode !== 'AccountLinkingRequired') {
                   setFormError('')
+                  setErrorCode('')
                   clearAuthError()
                 }
               }}
@@ -89,8 +149,9 @@ const Login = () => {
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value)
-                if (displayedError) {
+                if (displayedError && effectiveCode !== 'AccountLinkingRequired') {
                   setFormError('')
+                  setErrorCode('')
                   clearAuthError()
                 }
               }}
@@ -117,7 +178,7 @@ const Login = () => {
 
         <div className="auth-footer-row">
           <span>New to MatchDay?</span>
-          <Link to="/register" state={location.state} className="auth-switch-link">
+          <Link to="/register" state={preservedState} className="auth-switch-link">
             Create an account
             <CIcon icon={cilArrowRight} style={{ width: '13px', height: '13px' }} />
           </Link>

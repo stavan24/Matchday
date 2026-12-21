@@ -6,6 +6,10 @@ const NOTIFICATION_TYPES = [
   'MATCH_UPDATED',
   'MATCH_CANCELLED',
   'JOIN_SUCCESS',
+  'NEW_FOLLOWER',
+  'NEW_MESSAGE_REQUEST',
+  'MESSAGE_REQUEST_ACCEPTED',
+  'NEW_MESSAGE',
 ]
 
 const notificationSchema = new mongoose.Schema(
@@ -44,6 +48,15 @@ const notificationSchema = new mongoose.Schema(
     match: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Match',
+      default: null,
+    },
+    conversationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    conversationType: {
+      type: String,
+      enum: ['direct', 'group'],
       default: null,
     },
     isRead: {

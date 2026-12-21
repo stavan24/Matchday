@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import CIcon from '@coreui/icons-react'
 import {
   cilX,
@@ -12,6 +12,7 @@ import {
   cilInfo,
   cilWarning,
   cilReload,
+  cilChatBubble,
 } from '@coreui/icons'
 
 const MatchDetailsModal = ({
@@ -26,6 +27,8 @@ const MatchDetailsModal = ({
   actionLoading = false,
   actionError = null,
 }) => {
+  const navigate = useNavigate()
+
   // Close on Escape key
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -322,6 +325,21 @@ const MatchDetailsModal = ({
           >
             Close
           </button>
+
+          {!loading && !error && match && !readOnly && (match.isOrganized || isJoined) && (
+            <button
+              type="button"
+              className="btn-modal-cancel"
+              onClick={() => {
+                onClose()
+                navigate(`/messages?group=${encodeURIComponent(match.id)}`)
+              }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <CIcon icon={cilChatBubble} style={{ width: '14px', height: '14px' }} />
+              <span>Match Chat</span>
+            </button>
+          )}
 
           {!loading && !error && match && (
             isClosed ? (

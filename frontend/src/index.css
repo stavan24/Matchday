@@ -197,6 +197,25 @@ body {
   transition: background-color 0.25s ease;
 }
 
+.skip-to-content {
+  position: absolute;
+  left: 12px;
+  top: -120px;
+  z-index: 2000;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--md-accent);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--md-shadow-md);
+}
+
+.skip-to-content:focus {
+  top: 12px;
+}
+
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--heading);
   color: var(--md-text);
@@ -297,6 +316,34 @@ p {
 .sidebar-toggle:hover {
   color: #FFFFFF !important;
   background: var(--md-sidebar-hover) !important;
+}
+
+.sidebar-mobile-close {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+}
+
+.sidebar-mobile-close:hover {
+  background: var(--md-sidebar-hover);
+  color: #FFFFFF;
+}
+
+.sidebar-mobile-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.sidebar-backdrop {
+  display: none;
 }
 
 .matchday-nav {
@@ -414,9 +461,15 @@ p {
    MAIN CONTENT SHELL
    ========================================================================== */
 
+.matchday-sidebar.sidebar-narrow + .matchday-main {
+  margin-left: 68px;
+}
+
 .matchday-main {
   margin-left: 240px;
   min-height: 100vh;
+  min-width: 0;
+  overflow-x: hidden;
   padding: 0 28px 48px;
   background-color: var(--md-bg);
   color: var(--md-text);
@@ -454,12 +507,27 @@ p {
   justify-content: space-between !important;
 }
 
+.navbar-left-cluster {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.navbar-hamburger-btn {
+  display: none !important;
+}
+
 .navbar-title {
   color: var(--md-text);
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.015em;
-  line-height: 1;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .navbar-actions {
@@ -788,34 +856,118 @@ p {
 }
 
 /* ==========================================================================
-   RESPONSIVE SHELL
+   RESPONSIVE SHELL — TABLET & MOBILE DRAWER (320px - 1440px+)
    ========================================================================== */
 
-@media (max-width: 768px) {
-  .matchday-sidebar {
-    width: 220px !important;
-    min-width: 220px !important;
-    max-width: 220px !important;
+@media (max-width: 992px) {
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1090;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(2px);
   }
-  .matchday-main {
-    margin-left: 220px;
-    padding: 0 18px 36px;
+
+  .matchday-sidebar {
+    width: 264px !important;
+    min-width: 264px !important;
+    max-width: 82vw !important;
+    z-index: 1100;
+    transform: translateX(-105%);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.32);
+  }
+
+  .matchday-sidebar.mobile-open {
+    transform: translateX(0);
+  }
+
+  .matchday-sidebar.sidebar-narrow {
+    width: 264px !important;
+    min-width: 264px !important;
+  }
+
+  .matchday-sidebar.sidebar-narrow .d-sidebar-narrow-none {
+    display: inline !important;
+  }
+
+  .matchday-sidebar .sidebar-toggle {
+    display: none !important;
+  }
+
+  .matchday-sidebar .sidebar-mobile-close {
+    display: inline-flex;
+  }
+
+  .matchday-main,
+  .matchday-sidebar.sidebar-narrow + .matchday-main {
+    margin-left: 0;
+    width: 100%;
+    padding: 0 18px 40px;
+  }
+
+  .navbar-hamburger-btn {
+    display: inline-flex !important;
   }
 }
 
 @media (max-width: 600px) {
-  .matchday-sidebar {
-    width: 68px !important;
-    min-width: 68px !important;
-    max-width: 68px !important;
+  .matchday-main,
+  .matchday-sidebar.sidebar-narrow + .matchday-main {
+    padding: 0 12px 32px;
   }
-  .matchday-main {
-    margin-left: 68px;
-    padding: 0 14px 32px;
+
+  .matchday-navbar {
+    margin: 0 auto 16px !important;
+    padding: 0 2px !important;
   }
-  .navbar-search.open,
+
+  .navbar-actions {
+    gap: 4px;
+  }
+
+  .navbar-user-name,
+  .navbar-divider {
+    display: none;
+  }
+
+  .navbar-search.open {
+    position: static;
+  }
+
   .navbar-search.open input {
-    width: 170px;
+    position: fixed;
+    top: 66px;
+    left: 12px;
+    right: 12px;
+    width: calc(100vw - 24px);
+    height: 42px;
+    z-index: 1050;
+    box-shadow: var(--md-shadow-lg);
+  }
+
+  .matchday-toast {
+    left: 12px;
+    right: 12px;
+    bottom: 14px;
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (max-width: 375px) {
+  .navbar-title {
+    font-size: 14px;
+  }
+
+  .navbar-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .navbar-auth-link {
+    font-size: 12px;
+    padding: 4px 6px;
   }
 }
 

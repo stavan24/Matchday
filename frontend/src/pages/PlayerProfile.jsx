@@ -16,12 +16,16 @@ import {
 } from '@coreui/icons'
 import { useAuth } from '../context/useAuth'
 import { useMatches } from '../context/useMatches'
+import { getFollowStatusRequest } from '../services/api'
+import FollowListModal from '../components/profile/FollowListModal'
+import AvailabilityEditor from '../components/profile/AvailabilityEditor'
 import '../components/matches/matches.css'
 import '../components/matches/appViews.css'
 
 const POSITIONS = ['Forward', 'Midfielder', 'Defender', 'Goalkeeper']
 const SKILLS = ['Beginner', 'Intermediate', 'Advanced']
 const LOCATIONS = ['Thane', 'Mumbai', 'Navi Mumbai']
+const FEET = ['Unspecified', 'Right', 'Left', 'Both']
 const TAG_REGEX = /^@?[a-z0-9._-]+$/i
 const AVATAR_URL_REGEX = /^(\/(?!\/)|https?:\/\/)[^\s"'<>]+$/
 
@@ -59,12 +63,15 @@ const PlayerProfile = () => {
     avatar: '',
     preferredPosition: 'Midfielder',
     skillLevel: 'Intermediate',
+    preferredFoot: 'Unspecified',
     city: 'Thane',
     bio: '',
   })
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [saveSuccess, setSaveSuccess] = useState('')
+  const [followCounts, setFollowCounts] = useState({ followersCount: 0, followingCount: 0 })
+  const [followModalTab, setFollowModalTab] = useState(null)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -72,6 +79,22 @@ const PlayerProfile = () => {
     }, 0)
     return () => clearTimeout(timer)
   }, [fetchMyMatches])
+
+  useEffect(() => {
+    if (!user?.id) return undefined
+    const controller = new AbortController()
+    getFollowStatusRequest(user.id, { signal: controller.signal })
+      .then((payload) => {
+        if (!controller.signal.aborted && payload?.data) {
+          setFollowCounts({
+            followersCount: payload.data.followersCount ?? 0,
+            followingCount: payload.data.followingCount ?? 0,
+          })
+        }
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [user?.id])
 
   useEffect(() => {
     if (!editModalOpen) return undefined
@@ -112,6 +135,7 @@ const PlayerProfile = () => {
       avatar: user?.avatar || '/avatar.svg',
       preferredPosition: user?.preferredPosition || 'Midfielder',
       skillLevel: user?.skillLevel || 'Intermediate',
+      preferredFoot: user?.preferredFoot || 'Unspecified',
       city: user?.city || 'Thane',
       bio: user?.bio || '',
     })
@@ -168,6 +192,7 @@ const PlayerProfile = () => {
         avatar: trimmedAvatar || '/avatar.svg',
         preferredPosition: formState.preferredPosition,
         skillLevel: formState.skillLevel,
+        preferredFoot: formState.preferredFoot,
         city: formState.city,
         bio: trimmedBio,
       })
@@ -245,6 +270,24 @@ const PlayerProfile = () => {
                 <CIcon icon={cilCalendar} className="settings-pin-icon" />
                 <span>Member since {formatMemberSince(user?.createdAt)}</span>
               </span>
+            </div>
+
+            <div className="profile-follow-counts-row">
+              <button
+                type="button"
+                className="profile-follow-count-btn"
+                onClick={() => setFollowModalTab('followers')}
+              >
+                <strong>{followCounts.followersCount}</strong> Followers
+              </button>
+              <span className="stat-separator">•</span>
+              <button
+                type="button"
+                className="profile-follow-count-btn"
+                onClick={() => setFollowModalTab('following')}
+              >
+                <strong>{followCounts.followingCount}</strong> Following
+              </button>
             </div>
           </div>
         </div>
@@ -328,6 +371,18 @@ const PlayerProfile = () => {
             <div className="profile-info-row">
               <span className="profile-info-label">Preferred City</span>
               <span className="profile-info-value">{user?.city || 'Thane'}</span>
+            </div>
+            <div className="profile-info-row">
+              <span className="profile-info-label">Preferred Foot</span>
+              <span className="profile-info-value">{user?.preferredFoot || 'Unspecified'}</span>
+            </div>
+            <div className="profile-info-row">
+              <span className="profile-info-label">Availability</span>
+              <span className="profile-info-value">
+                {(user?.availability?.status || 'available') === 'available'
+                  ? 'Looking for matches'
+                  : 'Not currently available'}
+              </span>
             </div>
             <div className="profile-info-row">
               <span className="profile-info-label">Profile Visibility</span>
@@ -423,6 +478,11 @@ const PlayerProfile = () => {
             </div>
           )}
         </section>
+      </div>
+
+      {/* PLAYER AVAILABILITY EDITOR (PERSISTED IN MONGODB) */}
+      <div style={{ marginTop: '20px' }}>
+        <AvailabilityEditor key={user?.availability?.updatedAt || user?.id || 'avail'} />
       </div>
 
       {/* EDIT PROFILE MODAL */}
@@ -528,22 +588,41 @@ const PlayerProfile = () => {
               </div>
 
               <div className="form-grid-2">
-                <div className="form-field-group">
-                  <label className="form-label" htmlFor="edit-profile-city">
-                    City / Location
-                  </label>
-                  <select
-                    id="edit-profile-city"
-                    className="form-select"
-                    value={formState.city}
-                    onChange={(e) => setFormState({ ...formState, city: e.target.value })}
-                  >
-                    {LOCATIONS.map((loc) => (
-                      <option key={loc} value={loc}>
-                        {loc}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="form-field-group">
+                    <label className="form-label" htmlFor="edit-profile-city">
+                      City / Location
+                    </label>
+                    <select
+                      id="edit-profile-city"
+                      className="form-select"
+                      value={formState.city}
+                      onChange={(e) => setFormState({ ...formState, city: e.target.value })}
+                    >
+                      {LOCATIONS.map((loc) => (
+                        <option key={loc} value={loc}>
+                          {loc}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="form-field-group">
+                    <label className="form-label" htmlFor="edit-profile-foot">
+                      Preferred Foot
+                    </label>
+                    <select
+                      id="edit-profile-foot"
+                      className="form-select"
+                      value={formState.preferredFoot}
+                      onChange={(e) => setFormState({ ...formState, preferredFoot: e.target.value })}
+                    >
+                      {FEET.map((ft) => (
+                        <option key={ft} value={ft}>
+                          {ft}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 <div className="form-field-group">
@@ -569,7 +648,6 @@ const PlayerProfile = () => {
                     </button>
                   </div>
                 </div>
-              </div>
 
               <div className="form-field-group">
                 <label className="form-label" htmlFor="edit-profile-bio">
@@ -602,6 +680,27 @@ const PlayerProfile = () => {
             </form>
           </div>
         </div>
+      )}
+
+      {followModalTab && user?.id && (
+        <FollowListModal
+          userId={user.id}
+          playerName={user.name}
+          initialTab={followModalTab}
+          onClose={() => setFollowModalTab(null)}
+          onFollowChange={() => {
+            getFollowStatusRequest(user.id)
+              .then((payload) => {
+                if (payload?.data) {
+                  setFollowCounts({
+                    followersCount: payload.data.followersCount ?? 0,
+                    followingCount: payload.data.followingCount ?? 0,
+                  })
+                }
+              })
+              .catch(() => {})
+          }}
+        />
       )}
     </div>
   )

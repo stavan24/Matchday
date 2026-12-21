@@ -34,6 +34,20 @@ const userSchema = new mongoose.Schema(
       type: String,
       select: false,
     },
+    authProvider: {
+      type: String,
+      enum: {
+        values: ['local', 'google', 'both'],
+        message: '{VALUE} is not a supported authentication provider',
+      },
+      default: 'local',
+    },
+    googleId: {
+      type: String,
+      trim: true,
+      select: false,
+      default: undefined,
+    },
     avatar: {
       type: String,
       trim: true,
@@ -75,6 +89,64 @@ const userSchema = new mongoose.Schema(
       maxlength: [500, 'Bio cannot exceed 500 characters'],
       default: '',
     },
+    preferredFoot: {
+      type: String,
+      enum: {
+        values: ['Right', 'Left', 'Both', 'Unspecified'],
+        message: '{VALUE} is not a valid preferred foot option',
+      },
+      default: 'Unspecified',
+    },
+    availability: {
+      status: {
+        type: String,
+        enum: {
+          values: ['available', 'unavailable'],
+          message: '{VALUE} is not a valid availability status',
+        },
+        default: 'available',
+      },
+      preferredDays: {
+        type: [
+          {
+            type: String,
+            enum: {
+              values: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+              message: '{VALUE} is not a valid weekday',
+            },
+          },
+        ],
+        default: [],
+      },
+      preferredPosition: {
+        type: String,
+        enum: {
+          values: ['Forward', 'Midfielder', 'Defender', 'Goalkeeper'],
+          message: '{VALUE} is not a valid playing position',
+        },
+        default: undefined,
+      },
+      preferredCity: {
+        type: String,
+        enum: {
+          values: ['Thane', 'Mumbai', 'Navi Mumbai'],
+          message: '{VALUE} is not a supported city',
+        },
+        default: undefined,
+      },
+      preferredFormat: {
+        type: String,
+        enum: {
+          values: ['5v5', '7v7', '11v11'],
+          message: '{VALUE} is not a valid match format',
+        },
+        default: undefined,
+      },
+      updatedAt: {
+        type: Date,
+        default: null,
+      },
+    },
     matchesPlayed: {
       type: Number,
       default: 0,
@@ -105,6 +177,10 @@ const userSchema = new mongoose.Schema(
         matchUpdated: { type: Boolean, default: true },
         matchCancelled: { type: Boolean, default: true },
         joinSuccess: { type: Boolean, default: true },
+        newFollower: { type: Boolean, default: true },
+        messageRequests: { type: Boolean, default: true },
+        messageAccepted: { type: Boolean, default: true },
+        newMessages: { type: Boolean, default: true },
         badge: { type: Boolean, default: true },
         sound: { type: Boolean, default: false },
       },
@@ -215,6 +291,7 @@ const userSchema = new mongoose.Schema(
       transform: (_doc, ret) => {
         delete ret.__v
         delete ret.passwordHash
+        delete ret.googleId
         delete ret.tokenVersion
         return ret
       },
@@ -224,6 +301,21 @@ const userSchema = new mongoose.Schema(
     },
   }
 )
+
+userSchema.index({ name: 1 })
+userSchema.index(
+  { googleId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { googleId: { $type: 'string' } },
+  }
+)
+userSchema.index({ city: 1, preferredPosition: 1, skillLevel: 1 })
+userSchema.index({ 'preferences.privacy.profileVisibility': 1, matchesPlayed: -1 })
+userSchema.index({ 'preferences.privacy.profileVisibility': 1, matchesOrganized: -1 })
+userSchema.index({ 'preferences.privacy.profileVisibility': 1, createdAt: -1 })
+userSchema.index({ 'preferences.privacy.profileVisibility': 1, 'availability.status': 1 })
+userSchema.index({ 'preferences.matchPreferences.preferredFormat': 1 })
 
 const User = mongoose.model('User', userSchema)
 

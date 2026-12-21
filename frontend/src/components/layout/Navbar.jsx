@@ -5,23 +5,29 @@ import CIcon from '@coreui/icons-react'
 import {
   cilSearch,
   cilBell,
+  cilChatBubble,
   cilSun,
   cilMoon,
   cilAccountLogout,
   cilUser,
   cilChevronBottom,
+  cilMenu,
 } from '@coreui/icons'
 import { useMatches } from '../../context/useMatches'
 import { useTheme } from '../../context/useTheme'
 import { useAuth } from '../../context/useAuth'
 import { useNotifications } from '../../context/useNotifications'
+import { useChat } from '../../context/useChat'
 
 const PAGE_TITLES = {
   '/': 'Dashboard',
   '/find-matches': 'Find Matches',
+  '/community': 'Community',
+  '/discover-players': 'Player Directory',
   '/create-match': 'Create Match',
   '/my-matches': 'My Matches',
   '/calendar': 'Match Calendar',
+  '/messages': 'Messages',
   '/settings': 'Settings',
   '/profile': 'My Profile',
   '/notifications': 'Notifications',
@@ -29,7 +35,7 @@ const PAGE_TITLES = {
   '/register': 'Create Account',
 }
 
-const Navbar = () => {
+const Navbar = ({ mobileNavOpen = false, onOpenMobileNav }) => {
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [userMenuOpen, setUserMenuOpen] = useState(false)
@@ -42,8 +48,12 @@ const Navbar = () => {
   const { resolvedTheme, toggleTheme } = useTheme()
   const { user, isAuthenticated, authLoading, logout } = useAuth()
   const { unreadCount, badgeEnabled } = useNotifications()
+  const { summary: chatSummary } = useChat()
+  const unreadMessages = isAuthenticated ? chatSummary?.totalUnread || 0 : 0
 
-  const currentTitle = PAGE_TITLES[location.pathname] || 'MatchDay'
+  const currentTitle = location.pathname.startsWith('/players/')
+    ? 'Player Profile'
+    : PAGE_TITLES[location.pathname] || 'MatchDay'
 
   useEffect(() => {
     if (!searchOpen) return
@@ -100,8 +110,21 @@ const Navbar = () => {
   return (
     <CNavbar className="matchday-navbar">
       <CContainer fluid className="navbar-content">
-        {/* LEFT: PAGE TITLE */}
-        <div className="navbar-title">{currentTitle}</div>
+        {/* LEFT: HAMBURGER (MOBILE/TABLET) + PAGE TITLE */}
+        <div className="navbar-left-cluster">
+          {onOpenMobileNav && (
+            <button
+              type="button"
+              className="navbar-icon-btn navbar-hamburger-btn"
+              aria-label="Open navigation menu"
+              aria-expanded={mobileNavOpen}
+              onClick={onOpenMobileNav}
+            >
+              <CIcon icon={cilMenu} />
+            </button>
+          )}
+          <div className="navbar-title">{currentTitle}</div>
+        </div>
 
         {/* RIGHT: INTEGRATED UTILITIES */}
         <div className="navbar-actions">
@@ -153,6 +176,26 @@ const Navbar = () => {
           >
             <CIcon icon={resolvedTheme === 'light' ? cilMoon : cilSun} />
           </button>
+
+          {/* MESSAGES */}
+          {isAuthenticated && (
+            <button
+              type="button"
+              className="navbar-icon-btn notification-btn"
+              aria-label={
+                unreadMessages > 0 ? `Messages (${unreadMessages} unread)` : 'Messages'
+              }
+              title={unreadMessages > 0 ? `Messages (${unreadMessages} unread)` : 'Messages'}
+              onClick={() => navigate('/messages')}
+            >
+              <CIcon icon={cilChatBubble} />
+              {unreadMessages > 0 && (
+                <span className="notification-count-badge">
+                  {unreadMessages > 99 ? '99+' : unreadMessages}
+                </span>
+              )}
+            </button>
+          )}
 
           {/* NOTIFICATIONS */}
           <button
@@ -237,9 +280,10 @@ const Navbar = () => {
                       type="button"
                       role="menuitem"
                       className="navbar-dropdown-item navbar-dropdown-danger"
-                      onClick={() => {
+                      onClick={async () => {
                         setUserMenuOpen(false)
-                        logout()
+                        await logout()
+                        navigate('/login', { replace: true })
                       }}
                     >
                       <CIcon icon={cilAccountLogout} className="navbar-dropdown-icon" />

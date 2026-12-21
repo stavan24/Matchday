@@ -2,6 +2,12 @@ import {
   requestJson,
   postJson,
   putJson,
+  getAuthProvidersRequest,
+  getAuthSessionRequest,
+  logoutSessionRequest,
+  googleAuthRequest,
+  linkGoogleAccountRequest,
+  unlinkGoogleAccountRequest,
   getAuthToken,
   setAuthToken,
   clearAuthToken,
@@ -29,6 +35,30 @@ export const loginUser = async (credentials, options = {}) => {
   return payload
 }
 
+export const getAuthProviders = async (options = {}) => {
+  return getAuthProvidersRequest(options)
+}
+
+export const getAuthSession = async (options = {}) => {
+  return getAuthSessionRequest(options)
+}
+
+export const googleAuthUser = async (credential, options = {}) => {
+  const payload = await googleAuthRequest(credential, options)
+  if (payload?.token) {
+    setAuthToken(payload.token)
+  }
+  return payload
+}
+
+export const linkGoogleUserAccount = async (credential, options = {}) => {
+  return linkGoogleAccountRequest(credential, options)
+}
+
+export const unlinkGoogleUserAccount = async (options = {}) => {
+  return unlinkGoogleAccountRequest(options)
+}
+
 export const getCurrentUser = async (options = {}) => {
   return requestJson('/api/auth/me', {
     ...options,
@@ -44,8 +74,13 @@ export const updateProfile = async (profileData, options = {}) => {
   })
 }
 
-export const logoutUser = () => {
+export const logoutUser = async () => {
   clearAuthToken()
+  try {
+    await logoutSessionRequest()
+  } catch {
+    // Clearing local token already logs the client out even if offline
+  }
 }
 
 export { getAuthToken, setAuthToken, clearAuthToken }

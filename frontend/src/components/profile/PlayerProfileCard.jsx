@@ -11,12 +11,16 @@ const formatMemberSince = (createdAt) => {
   })
 }
 
-const PlayerProfileCard = ({ player, actions = null }) => {
+const PlayerProfileCard = ({ player, actions = null, onOpenFollowList = null }) => {
   if (!player) return null
 
   const memberSince = formatMemberSince(player.createdAt)
   const locationHidden = Boolean(player.privacyApplied?.locationAndBioHidden)
   const statsHidden = Boolean(player.privacyApplied?.statsHidden)
+  const isAvailable = (player.availability?.status || 'available') === 'available'
+  const availDays = Array.isArray(player.availability?.preferredDays)
+    ? player.availability.preferredDays
+    : []
 
   return (
     <div className="player-profile-card">
@@ -46,7 +50,26 @@ const PlayerProfileCard = ({ player, actions = null }) => {
               <span className="badge badge-skill">
                 {player.skillLevel || 'Intermediate'}
               </span>
+              {player.preferredFormat && (
+                <span className="badge badge-format-soft">{player.preferredFormat}</span>
+              )}
+              {player.preferredFoot && player.preferredFoot !== 'Unspecified' && (
+                <span className="badge badge-format-soft">{player.preferredFoot} Foot</span>
+              )}
+              <span
+                className={`availability-status-pill ${isAvailable ? 'available' : 'unavailable'}`}
+              >
+                {isAvailable ? 'Looking for matches' : 'Not currently available'}
+              </span>
             </div>
+
+            {availDays.length > 0 && (
+              <div className="player-profile-meta-row" style={{ marginTop: '6px' }}>
+                <span className="player-profile-meta-item">
+                  <span>Preferred days: {availDays.join(', ')}</span>
+                </span>
+              </div>
+            )}
 
             <div className="player-profile-meta-row">
               {!locationHidden && player.city && (
@@ -62,6 +85,26 @@ const PlayerProfileCard = ({ player, actions = null }) => {
                 </span>
               )}
             </div>
+
+            {player.followersCount !== undefined && (
+              <div className="profile-follow-counts-row">
+                <button
+                  type="button"
+                  className="profile-follow-count-btn"
+                  onClick={() => onOpenFollowList && onOpenFollowList('followers')}
+                >
+                  <strong>{player.followersCount}</strong> Followers
+                </button>
+                <span className="stat-separator">•</span>
+                <button
+                  type="button"
+                  className="profile-follow-count-btn"
+                  onClick={() => onOpenFollowList && onOpenFollowList('following')}
+                >
+                  <strong>{player.followingCount ?? 0}</strong> Following
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

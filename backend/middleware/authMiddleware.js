@@ -1,15 +1,67 @@
 const jwt = require('jsonwebtoken')
 const mongoose = require('mongoose')
 const User = require('../models/User')
+const {
+  SESSION_COOKIE_NAME,
+  parseCookies,
+  parseAllowedOrigins,
+} = require('../utils/cookies')
+
+const SAFE_HTTP_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+const extractRequestToken = (req) => {
+  const authHeader = req.headers.authorization || ''
+  if (authHeader.startsWith('Bearer ')) {
+    const bearer = authHeader.slice(7).trim()
+    if (bearer) {
+      return { token: bearer, source: 'bearer' }
+    }
+  }
+
+  const cookies = parseCookies(req.headers.cookie || '')
+  const cookieToken = typeof cookies[SESSION_COOKIE_NAME] === 'string'
+    ? cookies[SESSION_COOKIE_NAME].trim()
+    : ''
+  if (cookieToken) {
+    return { token: cookieToken, source: 'cookie' }
+  }
+
+  return { token: '', source: null }
+}
+
+const isCookieCsrfValid = (req) => {
+  if (SAFE_HTTP_METHODS.has(req.method)) return true
+
+  const csrfHeader = req.headers['x-requested-with'] || req.headers['x-matchday-csrf']
+  if (!csrfHeader || String(csrfHeader).trim() === '') {
+    return false
+  }
+
+  const originHeader = req.headers.origin || req.headers.referer
+  if (originHeader) {
+    try {
+      const parsedOrigin = new URL(originHeader).origin.replace(/\/+$/, '')
+      const allowedOrigins = parseAllowedOrigins()
+      if (!allowedOrigins.includes(parsedOrigin)) {
+        return false
+      }
+    } catch {
+      return false
+    }
+  }
+
+  return true
+}
 
 /**
- * Protect middleware: verifies Bearer JWT from Authorization header
- * and attaches the authenticated User document (without passwordHash) to req.user.
+ * Protect middleware: verifies Bearer JWT or HttpOnly session cookie
+ * (enforcing CSRF protections for cookie-authenticated mutations)
+ * and attaches the authenticated User document to req.user.
  */
 const protect = async (req, res, next) => {
   try {
-    const authHeader = req.headers.authorization || ''
-    if (!authHeader.startsWith('Bearer ')) {
+    const { token, source } = extractRequestToken(req)
+    if (!token) {
       return res.status(401).json({
         success: false,
         error: 'Unauthorized',
@@ -17,12 +69,11 @@ const protect = async (req, res, next) => {
       })
     }
 
-    const token = authHeader.slice(7).trim()
-    if (!token) {
-      return res.status(401).json({
+    if (source === 'cookie' && !isCookieCsrfValid(req)) {
+      return res.status(403).json({
         success: false,
-        error: 'Unauthorized',
-        message: 'Authentication token is missing.',
+        error: 'CsrfForbidden',
+        message: 'Cross-site request validation failed.',
       })
     }
 
@@ -89,6 +140,8 @@ const protect = async (req, res, next) => {
     }
 
     req.user = user
+    req.authSource = source
+    req.authToken = token
     return next()
   } catch (err) {
     return next(err)
@@ -96,30 +149,37 @@ const protect = async (req, res, next) => {
 }
 
 /**
- * Optional auth middleware: attaches req.user if a valid Bearer JWT is provided,
- * otherwise proceeds anonymously without failing.
+ * Optional auth middleware: attaches req.user if a valid Bearer or Cookie JWT is provided,
+ * otherwise marks req.sessionExpired (when a stale token was sent) and proceeds anonymously.
  */
 const attachOptionalUser = async (req, _res, next) => {
   try {
-    const authHeader = req.headers.authorization || ''
-    if (!authHeader.startsWith('Bearer ')) {
-      return next()
-    }
-
-    const token = authHeader.slice(7).trim()
+    const { token, source } = extractRequestToken(req)
     const jwtSecret = process.env.JWT_SECRET
     if (!token || !jwtSecret || jwtSecret.trim() === '' || mongoose.connection.readyState !== 1) {
       return next()
     }
 
-    const decoded = jwt.verify(token, jwtSecret)
+    let decoded
+    try {
+      decoded = jwt.verify(token, jwtSecret)
+    } catch {
+      req.sessionExpired = true
+      return next()
+    }
+
     if (!decoded || !decoded.userId || !mongoose.isValidObjectId(decoded.userId)) {
+      req.sessionExpired = true
       return next()
     }
 
     const user = await User.findById(decoded.userId)
     if (user && (decoded.tokenVersion ?? 0) === (user.tokenVersion ?? 0)) {
       req.user = user
+      req.authSource = source
+      req.authToken = token
+    } else {
+      req.sessionExpired = true
     }
     return next()
   } catch {
@@ -130,4 +190,6 @@ const attachOptionalUser = async (req, _res, next) => {
 module.exports = {
   protect,
   attachOptionalUser,
+  extractRequestToken,
+  isCookieCsrfValid,
 }

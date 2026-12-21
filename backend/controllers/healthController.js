@@ -3,11 +3,10 @@ const { getDatabaseStatus } = require('../config/db')
 /**
  * Health Check Controller
  * Returns server operational status and MongoDB connection state.
- * Never exposes connection string or credentials.
+ * Never exposes connection strings, credentials, or internal configuration details.
  */
-const getHealthStatus = (req, res) => {
+const getHealthStatus = (_req, res) => {
   const dbStatus = getDatabaseStatus()
-  const isHealthy = true // Express server is operational
 
   const response = {
     success: true,
@@ -17,24 +16,20 @@ const getHealthStatus = (req, res) => {
       : 'MatchDay backend API is running; MongoDB is currently disconnected',
     timestamp: new Date().toISOString(),
     uptime: `${Math.floor(process.uptime())}s`,
-    environment: process.env.NODE_ENV || 'development',
-    server: {
-      port: process.env.PORT || 5000,
-      clientOrigin: process.env.CLIENT_URL || 'http://localhost:5173',
-    },
+    environment: process.env.NODE_ENV === 'production' ? 'production' : 'development',
     database: {
       status: dbStatus.status,
       readyState: dbStatus.readyState,
       connected: dbStatus.isConnected,
-      host: dbStatus.host || 'Not connected',
-      name: dbStatus.name || 'None',
+      ...(process.env.NODE_ENV !== 'production' && {
+        name: dbStatus.name || 'None',
+      }),
     },
   }
 
-  res.status(isHealthy ? 200 : 503).json(response)
+  res.status(200).json(response)
 }
 
 module.exports = {
   getHealthStatus,
 }
-

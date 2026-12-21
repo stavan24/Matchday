@@ -295,18 +295,27 @@ export const NotificationProvider = ({ children }) => {
     }, 0)
 
     const intervalId = setInterval(() => {
-      fetchUnreadCount()
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchUnreadCount()
+      }
     }, POLL_INTERVAL_MS)
 
     const handleDirty = () => {
       fetchUnreadCount()
     }
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchUnreadCount()
+      }
+    }
     window.addEventListener('matchday:notifications-dirty', handleDirty)
+    document.addEventListener('visibilitychange', handleVisibility)
 
     return () => {
       clearTimeout(initTimer)
       clearInterval(intervalId)
       window.removeEventListener('matchday:notifications-dirty', handleDirty)
+      document.removeEventListener('visibilitychange', handleVisibility)
       if (unreadAbortRef.current) {
         unreadAbortRef.current.abort()
       }
