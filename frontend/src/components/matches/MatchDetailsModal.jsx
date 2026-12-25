@@ -58,6 +58,7 @@ const MatchDetailsModal = ({
         role="dialog"
         aria-modal="true"
       >
+        <div className="bottom-sheet-handle" aria-hidden="true" />
         {/* MODAL HEADER */}
         <div className="match-modal-header">
           <div className="match-modal-badges">

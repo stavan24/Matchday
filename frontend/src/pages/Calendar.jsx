@@ -245,6 +245,8 @@ const Calendar = () => {
                 <MatchCard
                   key={match.id}
                   match={match}
+                  onToggleJoin={handleToggleJoin}
+                  isActionLoading={matchActionLoading}
                   onSelect={(m) => {
                     setActionError(null)
                     setSelectedMatchId(m.id)

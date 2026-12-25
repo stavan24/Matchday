@@ -11,6 +11,7 @@ import { useAuth } from './context/useAuth'
 
 import Sidebar from './components/layout/Sidebar'
 import Navbar from './components/layout/Navbar'
+import MobileBottomNav from './components/layout/MobileBottomNav'
 import Toast from './components/common/Toast'
 import ErrorBoundary from './components/common/ErrorBoundary'
 import ProtectedRoute from './components/auth/ProtectedRoute'
@@ -210,6 +211,7 @@ const AppShell = () => {
         <Navbar mobileNavOpen={mobileNavOpen} onOpenMobileNav={handleToggleMobileNav} />
         <AppRoutes />
       </main>
+      <MobileBottomNav />
     </>
   )
 }

@@ -13,6 +13,7 @@ import {
   cilX,
   cilChart,
   cilUser,
+  cilSettings,
 } from '@coreui/icons'
 import { useAuth } from '../context/useAuth'
 import { useMatches } from '../context/useMatches'
@@ -220,6 +221,10 @@ const PlayerProfile = () => {
         </div>
 
         <div className="notif-header-actions">
+          <Link to="/settings" className="btn-modal-cancel profile-action-link">
+            <CIcon icon={cilSettings} style={{ width: '14px', height: '14px' }} />
+            <span>Settings</span>
+          </Link>
           {user?.id && (
             <Link to={`/players/${user.id}`} className="btn-modal-cancel profile-action-link">
               <CIcon icon={cilExternalLink} style={{ width: '14px', height: '14px' }} />
@@ -297,6 +302,10 @@ const PlayerProfile = () => {
             <CIcon icon={cilPencil} style={{ width: '14px', height: '14px' }} />
             <span>Edit Profile</span>
           </button>
+          <Link to="/settings" className="dashboard-btn create-btn profile-mobile-settings-btn">
+            <CIcon icon={cilSettings} style={{ width: '14px', height: '14px' }} />
+            <span>Settings</span>
+          </Link>
         </div>
       </section>
 

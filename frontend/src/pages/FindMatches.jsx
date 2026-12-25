@@ -92,6 +92,7 @@ const FindMatches = () => {
   } = useMatches()
 
   const [actionError, setActionError] = useState(null)
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const appliedDefaultPrefsRef = useRef(false)
   const savedMatchPrefs = authUser?.preferences?.matchPreferences
 
@@ -501,13 +502,16 @@ const FindMatches = () => {
           ) : recommendedError ? (
             <div className="discovery-inline-note">{recommendedError}</div>
           ) : recommendedPersonalized && recommendedMatches.length > 0 ? (
-            <div className="matches-grid">
+            <div className="matches-grid matches-grid-swipe-mobile">
               {recommendedMatches.map((match) => (
                 <MatchCard
                   key={`rec-${match.id}`}
                   match={match}
+                  variant="compact"
                   showReasons
                   onSelect={handleSelectMatch}
+                  onToggleJoin={handleToggleJoin}
+                  isActionLoading={matchActionLoading}
                 />
               ))}
             </div>
@@ -565,12 +569,15 @@ const FindMatches = () => {
         ) : nearbyError ? (
           <div className="discovery-inline-note">{nearbyError}</div>
         ) : nearbyMatches.length > 0 ? (
-          <div className="matches-grid">
+          <div className="matches-grid matches-grid-swipe-mobile">
             {nearbyMatches.map((match) => (
               <MatchCard
                 key={`near-${match.id}`}
                 match={match}
+                variant="compact"
                 onSelect={handleSelectMatch}
+                onToggleJoin={handleToggleJoin}
+                isActionLoading={matchActionLoading}
               />
             ))}
           </div>
@@ -581,8 +588,123 @@ const FindMatches = () => {
         )}
       </section>
 
-      {/* FILTER & SEARCH BAR CONTAINER */}
-      <div className="discovery-filters-container">
+      {/* MOBILE COMPACT SEARCH, QUICK CHIPS & FILTER SHEET TRIGGER (<= 768px) */}
+      <div className="mobile-explore-bar">
+        <div className="mobile-explore-search-row">
+          <div className="search-field-box">
+            <CIcon icon={cilSearch} className="search-field-icon" />
+            <input
+              type="text"
+              className="search-field-input"
+              placeholder="Search matches, venues..."
+              value={searchDraft}
+              onChange={(e) => setSearchDraft(e.target.value)}
+              aria-label="Search matches mobile"
+            />
+            {searchDraft && (
+              <button
+                type="button"
+                className="search-clear-btn"
+                onClick={() => {
+                  setSearchDraft('')
+                  updateParam('q', '', '')
+                }}
+                aria-label="Clear search"
+              >
+                <CIcon icon={cilX} />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className={`mobile-filters-trigger ${hasActiveFilters ? 'has-active' : ''}`}
+            onClick={() => setMobileFiltersOpen(true)}
+          >
+            <CIcon icon={cilOptions} style={{ width: '16px', height: '16px' }} />
+            <span>Filters</span>
+          </button>
+        </div>
+
+        <div className="mobile-chips-scroller" aria-label="Quick match filters">
+          <button
+            type="button"
+            className={`mobile-explore-chip ${dateFilter === 'Today' ? 'is-active' : ''}`}
+            onClick={() => updateParam('date', dateFilter === 'Today' ? 'All' : 'Today', 'All')}
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            className={`mobile-explore-chip ${dateFilter === 'Tomorrow' ? 'is-active' : ''}`}
+            onClick={() => updateParam('date', dateFilter === 'Tomorrow' ? 'All' : 'Tomorrow', 'All')}
+          >
+            Tomorrow
+          </button>
+          <button
+            type="button"
+            className={`mobile-explore-chip ${formatFilter === '5v5' ? 'is-active' : ''}`}
+            onClick={() => updateParam('format', formatFilter === '5v5' ? 'All' : '5v5', 'All')}
+          >
+            5v5
+          </button>
+          <button
+            type="button"
+            className={`mobile-explore-chip ${formatFilter === '7v7' ? 'is-active' : ''}`}
+            onClick={() => updateParam('format', formatFilter === '7v7' ? 'All' : '7v7', 'All')}
+          >
+            7v7
+          </button>
+          <button
+            type="button"
+            className={`mobile-explore-chip ${minSlotsFilter === '1' || availableOnly ? 'is-active' : ''}`}
+            onClick={() => {
+              const next = new URLSearchParams(searchParams)
+              next.delete('availableOnly')
+              if (minSlotsFilter === '1' || availableOnly) {
+                next.delete('minSlots')
+              } else {
+                next.set('minSlots', '1')
+              }
+              next.delete('page')
+              setSearchParams(next, { replace: true })
+            }}
+          >
+            Open Spots
+          </button>
+          {LOCATIONS.filter((l) => l !== 'All').map((loc) => (
+            <button
+              key={loc}
+              type="button"
+              className={`mobile-explore-chip ${locationFilter === loc ? 'is-active' : ''}`}
+              onClick={() => updateParam('location', locationFilter === loc ? 'All' : loc, 'All')}
+            >
+              {loc}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* FILTER & SEARCH BAR CONTAINER (Desktop Inline / Mobile Filter Bottom Sheet) */}
+      <div
+        className={`discovery-filters-container ${
+          mobileFiltersOpen ? 'mobile-sheet-open' : 'mobile-sheet-closed'
+        }`}
+      >
+        <div className="mobile-sheet-header-bar">
+          <div className="bottom-sheet-handle" aria-hidden="true" />
+          <div className="mobile-sheet-title-row">
+            <h2>Filter Matches</h2>
+            <button
+              type="button"
+              className="match-modal-close-btn"
+              onClick={() => setMobileFiltersOpen(false)}
+              aria-label="Close filters"
+            >
+              <CIcon icon={cilX} />
+            </button>
+          </div>
+        </div>
         {/* TOP ROW: SEARCH + SORT + ADVANCED TOGGLE */}
         <div className="discovery-search-sort-row">
           <div className="search-field-box">
@@ -984,6 +1106,25 @@ const FindMatches = () => {
             </button>
           </div>
         )}
+
+        <div className="mobile-sheet-apply-row">
+          {hasActiveFilters && (
+            <button
+              type="button"
+              className="btn-modal-cancel"
+              onClick={handleClearFilters}
+            >
+              Reset
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn-modal-join"
+            onClick={() => setMobileFiltersOpen(false)}
+          >
+            Show {matchesPagination?.total ?? apiMatches.length} Matches
+          </button>
+        </div>
       </div>
 
       {/* RESULTS COUNT & META */}
@@ -1039,6 +1180,8 @@ const FindMatches = () => {
                 key={match.id}
                 match={match}
                 onSelect={handleSelectMatch}
+                onToggleJoin={handleToggleJoin}
+                isActionLoading={matchActionLoading}
               />
             ))}
           </div>

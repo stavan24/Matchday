@@ -66,6 +66,7 @@ const CreateMatch = () => {
   const [submitError, setSubmitError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [successToast, setSuccessToast] = useState(false)
+  const [mobileStep, setMobileStep] = useState(1) // 1 | 2 | 3 (Mobile guided wizard)
   const redirectTimerRef = useRef(null)
 
   useEffect(() => {
@@ -110,6 +111,43 @@ const CreateMatch = () => {
           : [...prev.amenities, amenity],
       }
     })
+  }
+
+  const validateStep = (stepNumber) => {
+    const errs = {}
+    if (stepNumber === 1) {
+      if (!formData.title.trim()) errs.title = 'Match title is required'
+      else if (formData.title.trim().length < 5) errs.title = 'Title must be at least 5 characters'
+
+      const capacityNum = Number(formData.totalCapacity)
+      if (!Number.isInteger(capacityNum) || capacityNum < 4) {
+        errs.totalCapacity = 'Capacity must be a whole number of at least 4 players'
+      } else if (capacityNum > 30) {
+        errs.totalCapacity = 'Maximum capacity is 30 players'
+      }
+
+      if (!formData.fee.trim()) {
+        errs.fee = 'Match fee is required (enter 0 or Free if casual)'
+      } else if (formData.fee.trim().startsWith('-')) {
+        errs.fee = 'Match fee cannot be negative'
+      }
+    } else if (stepNumber === 2) {
+      if (!formData.venue.trim()) errs.venue = 'Venue / Turf name is required'
+      if (!formData.address.trim()) errs.address = 'Venue address is required'
+      if (!formData.time.trim()) {
+        errs.time = 'Match starting time is required'
+      } else {
+        const { error: kickoffError } = buildKickoffAtFromForm(formData.date, formData.time)
+        if (kickoffError) errs.time = kickoffError
+      }
+    }
+    setErrors((prev) => ({ ...prev, ...errs }))
+    return Object.keys(errs).length === 0
+  }
+
+  const handleMobileNextStep = () => {
+    if (!validateStep(mobileStep)) return
+    setMobileStep((s) => Math.min(3, s + 1))
   }
 
   // Form Validation
@@ -268,8 +306,32 @@ const CreateMatch = () => {
       <div className="create-match-grid">
         {/* LEFT: MATCH CREATION FORM */}
         <form onSubmit={handleSubmit} className="create-match-card" noValidate>
+          {/* MOBILE STEP PROGRESS INDICATOR (Hidden on Desktop) */}
+          <div className="mobile-wizard-stepper" aria-label="Match creation progress">
+            {[
+              { id: 1, label: '1. Basics' },
+              { id: 2, label: '2. Venue & Time' },
+              { id: 3, label: '3. Publish' },
+            ].map((step) => (
+              <button
+                key={step.id}
+                type="button"
+                className={`mobile-wizard-step-pill ${
+                  mobileStep === step.id ? 'is-current' : mobileStep > step.id ? 'is-done' : ''
+                }`}
+                onClick={() => {
+                  if (step.id < mobileStep || validateStep(mobileStep)) {
+                    setMobileStep(step.id)
+                  }
+                }}
+              >
+                {step.label}
+              </button>
+            ))}
+          </div>
+
           {/* SECTION 1: MATCH BASICS */}
-          <div className="create-form-section">
+          <div className={`create-form-section create-step-panel ${mobileStep === 1 ? 'is-step-active' : ''}`}>
             <h3 className="create-section-title">
               <CIcon icon={cilFootball} style={{ width: '16px', height: '16px' }} />
               1. Match Details
@@ -371,7 +433,7 @@ const CreateMatch = () => {
           </div>
 
           {/* SECTION 2: VENUE & SCHEDULE */}
-          <div className="create-form-section">
+          <div className={`create-form-section create-step-panel ${mobileStep === 2 ? 'is-step-active' : ''}`}>
             <h3 className="create-section-title">
               <CIcon icon={cilLocationPin} style={{ width: '16px', height: '16px' }} />
               2. Venue & Timing
@@ -483,7 +545,7 @@ const CreateMatch = () => {
           </div>
 
           {/* SECTION 3: RULES & AMENITIES */}
-          <div className="create-form-section">
+          <div className={`create-form-section create-step-panel ${mobileStep === 3 ? 'is-step-active' : ''}`}>
             <h3 className="create-section-title">
               <CIcon icon={cilCalendar} style={{ width: '16px', height: '16px' }} />
               3. Guidelines & Amenities
@@ -576,8 +638,37 @@ const CreateMatch = () => {
             </div>
           </div>
 
-          {/* SUBMIT BUTTON ROW */}
-          <div className="flex items-center gap-3 pt-2">
+          {/* MOBILE STEP WIZARD CONTROLS */}
+          <div className="mobile-wizard-actions">
+            {mobileStep > 1 && (
+              <button
+                type="button"
+                className="btn-modal-cancel"
+                onClick={() => setMobileStep((s) => Math.max(1, s - 1))}
+                disabled={isSubmitting}
+              >
+                ← Back
+              </button>
+            )}
+
+            {mobileStep < 3 ? (
+              <button
+                type="button"
+                className="btn-submit-match"
+                onClick={handleMobileNextStep}
+              >
+                <span>Next Step →</span>
+              </button>
+            ) : (
+              <button type="submit" className="btn-submit-match" disabled={isSubmitting}>
+                <CIcon icon={cilCheck} style={{ width: '16px', height: '16px' }} />
+                <span>{isSubmitting ? 'Publishing Match...' : 'Publish & Open Match'}</span>
+              </button>
+            )}
+          </div>
+
+          {/* DESKTOP SUBMIT BUTTON ROW */}
+          <div className="desktop-create-submit-row flex items-center gap-3 pt-2">
             <button type="submit" className="btn-submit-match" disabled={isSubmitting}>
               {isSubmitting ? (
                 <span>Publishing Match...</span>
