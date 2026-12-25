@@ -1,3 +1,4 @@
+
 require('dotenv').config()
 
 const http = require('http')
@@ -21,7 +22,16 @@ const app = express()
 const httpServer = http.createServer(app)
 const PORT = process.env.PORT || 5000
 
-const allowedOrigins = parseAllowedOrigins()
+// Add local development origins without removing configured origins.
+const allowedOrigins = [
+  ...new Set([
+    ...parseAllowedOrigins(),
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:5174',
+    'http://127.0.0.1:5174',
+  ]),
+]
 
 // Remove Express server fingerprint
 app.disable('x-powered-by')
@@ -49,6 +59,7 @@ app.use(
       if (!origin) return callback(null, true)
 
       const normalized = origin.replace(/\/+$/, '')
+
       if (allowedOrigins.includes(normalized)) {
         return callback(null, true)
       }
@@ -59,7 +70,12 @@ app.use(
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-MatchDay-CSRF'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Requested-With',
+      'X-MatchDay-CSRF',
+    ],
   })
 )
 
@@ -76,7 +92,9 @@ if (process.env.NODE_ENV !== 'production') {
     const start = Date.now()
     res.on('finish', () => {
       const duration = Date.now() - start
-      console.log(`[HTTP] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${duration}ms)`)
+      console.log(
+        `[HTTP] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${duration}ms)`
+      )
     })
     next()
   })
@@ -134,11 +152,18 @@ const validateStartupConfig = () => {
   const jwtSecret = (process.env.JWT_SECRET || '').trim()
   const mongoUri = (process.env.MONGODB_URI || '').trim()
 
-  if (!jwtSecret || jwtSecret.length < 24 || jwtSecret.includes('replace_with_a_strong')) {
-    const msg = 'JWT_SECRET is missing or too weak (recommend >= 32 random characters).'
+  if (
+    !jwtSecret ||
+    jwtSecret.length < 24 ||
+    jwtSecret.includes('replace_with_a_strong')
+  ) {
+    const msg =
+      'JWT_SECRET is missing or too weak (recommend >= 32 random characters).'
+
     if (isProd) {
       throw new Error(`Startup Configuration Error: ${msg}`)
     }
+
     console.warn(`⚠️  [Config Warning] ${msg}`)
   }
 
@@ -149,26 +174,32 @@ const validateStartupConfig = () => {
   }
 
   if (isProd && !mongoUri) {
-    throw new Error('Startup Configuration Error: MONGODB_URI must be configured in production.')
+    throw new Error(
+      'Startup Configuration Error: MONGODB_URI must be configured in production.'
+    )
   }
 }
 
 const startServer = async () => {
   validateStartupConfig()
 
-  // Connect to MongoDB Atlas (handles missing URI safely in dev)
   await connectDB()
 
-  // Start HTTP + Socket.IO Server
   const server = httpServer.listen(PORT, () => {
-    console.log(`\n🚀 [Server] MatchDay Express + Socket.IO server running on port ${PORT}`)
+    console.log(
+      `\n🚀 [Server] MatchDay Express + Socket.IO server running on port ${PORT}`
+    )
     console.log(`🔗 [Server] Health check: http://localhost:${PORT}/api/health`)
-    console.log(`🌐 [Server] Allowed CORS origins: ${allowedOrigins.join(', ') || 'none'}\n`)
+    console.log(
+      `🌐 [Server] Allowed CORS origins: ${allowedOrigins.join(', ') || 'none'}\n`
+    )
   })
 
-  // Graceful Shutdown Handlers
   const shutdown = async (signal) => {
-    console.log(`\n🛑 [Server] Received ${signal}. Shutting down gracefully...`)
+    console.log(
+      `\n🛑 [Server] Received ${signal}. Shutting down gracefully...`
+    )
+
     server.close(async () => {
       try {
         const mongoose = require('mongoose')
@@ -177,6 +208,7 @@ const startServer = async () => {
       } catch (err) {
         console.error('Error closing database connection:', err.message)
       }
+
       process.exit(0)
     })
   }

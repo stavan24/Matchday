@@ -69,6 +69,7 @@ const Sidebar = ({ mobileOpen = false, onCloseMobile = () => {} }) => {
 
       <CSidebar
         className={`border-end matchday-sidebar ${mobileOpen ? 'mobile-open' : ''}`}
+        narrow={unfoldable}
         unfoldable={unfoldable}
         aria-label="Primary navigation"
       >
@@ -78,8 +79,13 @@ const Sidebar = ({ mobileOpen = false, onCloseMobile = () => {} }) => {
 
           <CSidebarBrand className="matchday-brand">
 
-            <div className="matchday-logo">
-              ⚽
+            <div className="matchday-logo" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 28 28" fill="none">
+                <rect x="1.5" y="1.5" width="25" height="25" rx="6" stroke="#29332B" strokeWidth="1.5" fill="#151B16" />
+                <line x1="14" y1="2" x2="14" y2="26" stroke="#29332B" strokeWidth="1.5" />
+                <circle cx="14" cy="14" r="4.5" stroke="#A3E635" strokeWidth="1.75" />
+                <circle cx="14" cy="14" r="1.5" fill="#A3E635" />
+              </svg>
             </div>
 
             <span className="matchday-title d-sidebar-narrow-none">
@@ -120,12 +126,12 @@ const Sidebar = ({ mobileOpen = false, onCloseMobile = () => {} }) => {
 
 
         {/* DASHBOARD */}
-        <CNavItem className="!mb-2">
+        <CNavItem className="nav-item">
           <NavLink
             to="/"
             title="Dashboard"
             className={({ isActive }) =>
-              `!no-underline !text-inherit ${isActive ? 'active' : ''}`
+              `nav-link ${isActive ? 'active' : ''}`
             }
           >
             <CIcon
@@ -141,12 +147,12 @@ const Sidebar = ({ mobileOpen = false, onCloseMobile = () => {} }) => {
 
 
         {/* FIND MATCHES */}
-        <CNavItem className="!mb-2">
+        <CNavItem className="nav-item">
           <NavLink
             to="/find-matches"
             title="Find Matches"
             className={({ isActive }) =>
-              `!no-underline !text-inherit ${isActive ? 'active' : ''}`
+              `nav-link ${isActive ? 'active' : ''}`
             }
           >
             <CIcon
@@ -162,12 +168,12 @@ const Sidebar = ({ mobileOpen = false, onCloseMobile = () => {} }) => {
 
 
         {/* COMMUNITY */}
-        <CNavItem className="!mb-2">
+        <CNavItem className="nav-item">
           <NavLink
             to="/community"
             title="Community"
             className={({ isActive }) =>
-              `!no-underline !text-inherit ${isActive ? 'active' : ''}`
+              `nav-link ${isActive ? 'active' : ''}`
             }
           >
             <CIcon
@@ -182,12 +188,12 @@ const Sidebar = ({ mobileOpen = false, onCloseMobile = () => {} }) => {
         </CNavItem>
 
         {/* DISCOVER PLAYERS */}
-        <CNavItem className="!mb-2">
+        <CNavItem className="nav-item">
           <NavLink
             to="/discover-players"
             title="Player Directory"
             className={({ isActive }) =>
-              `!no-underline !text-inherit ${isActive ? 'active' : ''}`
+              `nav-link ${isActive ? 'active' : ''}`
             }
           >
             <CIcon
@@ -203,12 +209,12 @@ const Sidebar = ({ mobileOpen = false, onCloseMobile = () => {} }) => {
 
 
         {/* CREATE MATCH */}
-        <CNavItem className="!mb-2">
+        <CNavItem className="nav-item">
           <NavLink
             to="/create-match"
             title="Create Match"
             className={({ isActive }) =>
-              `!no-underline !text-inherit ${isActive ? 'active' : ''}`
+              `nav-link ${isActive ? 'active' : ''}`
             }
           >
             <CIcon
@@ -224,12 +230,12 @@ const Sidebar = ({ mobileOpen = false, onCloseMobile = () => {} }) => {
 
 
         {/* MY MATCHES */}
-        <CNavItem className="!mb-2">
+        <CNavItem className="nav-item">
           <NavLink
             to="/my-matches"
             title="My Matches"
             className={({ isActive }) =>
-              `!no-underline !text-inherit ${isActive ? 'active' : ''}`
+              `nav-link ${isActive ? 'active' : ''}`
             }
           >
             <CIcon
@@ -245,12 +251,12 @@ const Sidebar = ({ mobileOpen = false, onCloseMobile = () => {} }) => {
 
 
         {/* CALENDAR */}
-        <CNavItem className="!mb-2">
+        <CNavItem className="nav-item">
           <NavLink
             to="/calendar"
             title="Calendar"
             className={({ isActive }) =>
-              `!no-underline !text-inherit ${isActive ? 'active' : ''}`
+              `nav-link ${isActive ? 'active' : ''}`
             }
           >
             <CIcon
@@ -265,12 +271,12 @@ const Sidebar = ({ mobileOpen = false, onCloseMobile = () => {} }) => {
         </CNavItem>
 
         {/* MESSAGES */}
-        <CNavItem className="!mb-2">
+        <CNavItem className="nav-item">
           <NavLink
             to="/messages"
             title="Messages"
             className={({ isActive }) =>
-              `!no-underline !text-inherit ${isActive ? 'active' : ''}`
+              `nav-link ${isActive ? 'active' : ''}`
             }
           >
             <CIcon
@@ -281,10 +287,7 @@ const Sidebar = ({ mobileOpen = false, onCloseMobile = () => {} }) => {
             <span className="d-sidebar-narrow-none">
               Messages
               {totalUnreadMessages > 0 && (
-                <span
-                  className="badge bg-success ms-2"
-                  style={{ fontSize: '0.68rem', borderRadius: '999px' }}
-                >
+                <span className="sidebar-unread-badge">
                   {totalUnreadMessages > 99 ? '99+' : totalUnreadMessages}
                 </span>
               )}
@@ -294,12 +297,12 @@ const Sidebar = ({ mobileOpen = false, onCloseMobile = () => {} }) => {
 
 
         {/* MY PROFILE */}
-        <CNavItem className="!mb-2">
+        <CNavItem className="nav-item">
           <NavLink
             to="/profile"
             title="My Profile"
             className={({ isActive }) =>
-              `!no-underline !text-inherit ${isActive ? 'active' : ''}`
+              `nav-link ${isActive ? 'active' : ''}`
             }
           >
             <CIcon
@@ -318,12 +321,12 @@ const Sidebar = ({ mobileOpen = false, onCloseMobile = () => {} }) => {
 
       {/* BOTTOM PINNED SETTINGS FOOTER */}
       <CSidebarFooter className="matchday-footer">
-        <CNavItem>
+        <CNavItem className="nav-item">
           <NavLink
             to="/settings"
             title="Settings"
             className={({ isActive }) =>
-              `nav-link !no-underline !text-inherit ${isActive ? 'active' : ''}`
+              `nav-link ${isActive ? 'active' : ''}`
             }
           >
             <CIcon

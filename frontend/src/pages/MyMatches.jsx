@@ -166,7 +166,7 @@ const MyMatches = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Link
             to="/messages?tab=groups"
             className="btn-modal-cancel"

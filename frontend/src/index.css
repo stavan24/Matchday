@@ -3,155 +3,166 @@
 @tailwind utilities;
 
 /* ==========================================================================
-   MATCHDAY DESIGN TOKENS — LIGHT & DARK THEME SYSTEM
+   MATCHDAY GLOBAL DESIGN SYSTEM — DARK CHARCOAL & LIME GREEN IDENTITY
    ========================================================================== */
 
 :root,
-[data-theme="light"] {
+[data-theme="dark"] {
   /* Core Surfaces */
-  --md-bg:               #F8F7F2;
-  --md-card:             #FFFFFF;
-  --md-surface:          #F2F0E9;
-  --md-surface-hover:    #EAE7DD;
-  --md-input-bg:         #F8F7F2;
+  --md-bg:               #0D110E;
+  --md-card:             #151B16;
+  --md-surface:          #1B231C;
+  --md-surface-hover:    #222D23;
+  --md-input-bg:         #111612;
 
-  /* Brand Accents — Deep Forest Green & Muted Sage */
-  --md-accent:           #245B46;
-  --md-accent-dark:      #183C30;
-  --md-accent-text:      #245B46;
-  --md-accent-tint:      rgba(36, 91, 70, 0.08);
-  --md-accent-tint-hover:rgba(36, 91, 70, 0.14);
-  --md-accent-border:    rgba(36, 91, 70, 0.22);
+  /* Brand Accents — MatchDay Lime & Pitch Muted Green */
+  --md-accent:           #A3E635;
+  --md-accent-dark:      #B2F746;
+  --md-accent-text:      #A3E635;
+  --md-accent-soft:      rgba(163, 230, 53, 0.14);
+  --md-accent-tint:      rgba(163, 230, 53, 0.12);
+  --md-accent-tint-hover:rgba(163, 230, 53, 0.20);
+  --md-accent-border:    rgba(163, 230, 53, 0.30);
 
-  --md-sage:             #8FAE9B;
-  --md-sage-bg:          rgba(143, 174, 155, 0.16);
-  --md-sage-border:      rgba(143, 174, 155, 0.38);
-  --md-sage-text:        #245B46;
+  --md-sage:             #6F9F2E;
+  --md-sage-bg:          rgba(111, 159, 46, 0.16);
+  --md-sage-border:      rgba(111, 159, 46, 0.38);
+  --md-sage-text:        #D4FF93;
 
   /* Typography */
-  --md-text:             #202923;
-  --md-text-secondary:   #5E6B63;
-  --md-text-inverse:     #FFFFFF;
+  --md-text:             #F5F7F4;
+  --md-text-secondary:   #AAB4AB;
+  --md-text-disabled:    #657065;
+  --md-text-inverse:     #0D110E;
+  --md-on-primary:       #0D110E;
 
-  /* Borders */
-  --md-border:           #E8E7E0;
-  --md-border-hover:     #CFCCC2;
-  --md-focus-ring:       0 0 0 3px rgba(36, 91, 70, 0.14);
+  /* Borders & Focus */
+  --md-border:           #29332B;
+  --md-border-hover:     #3B493D;
+  --md-focus-ring:       0 0 0 3px rgba(163, 230, 53, 0.22);
 
   /* Sidebar */
-  --md-sidebar:          #1D4938;
-  --md-sidebar-border:   rgba(255, 255, 255, 0.10);
-  --md-sidebar-hover:    rgba(255, 255, 255, 0.09);
-  --md-sidebar-active:   rgba(255, 255, 255, 0.14);
-  --md-sidebar-text:     rgba(255, 255, 255, 0.80);
-  --md-sidebar-accent:   #8FAE9B;
+  --md-sidebar:                #151B16;
+  --md-sidebar-border:         #29332B;
+  --md-sidebar-hover:          #222D23;
+  --md-sidebar-active:         rgba(163, 230, 53, 0.12);
+  --md-sidebar-title:          #F5F7F4;
+  --md-sidebar-section:        #657065;
+  --md-sidebar-text:           #F5F7F4;
+  --md-sidebar-icon:           #F5F7F4;
+  --md-sidebar-hover-text:     #F5F7F4;
+  --md-sidebar-hover-icon:     #F5F7F4;
+  --md-sidebar-active-text:    #F5F7F4;
+  --md-sidebar-active-icon:    #A3E635;
+  --md-sidebar-accent:         #A3E635;
+  --md-sidebar-logo-bg:        #1B231C;
+  --md-sidebar-logo-border:    #29332B;
 
   /* Navbar (Integrated) */
-  --md-navbar-bg:        transparent;
-  --md-navbar-border:    #E8E7E0;
-  --md-notification:     #245B46;
+  --md-navbar-bg:        rgba(13, 17, 14, 0.85);
+  --md-navbar-border:    #29332B;
+  --md-notification:     #A3E635;
 
   /* Semantic Status */
-  --md-danger:           #C8372D;
-  --md-danger-bg:        rgba(200, 55, 45, 0.08);
-  --md-danger-border:    rgba(200, 55, 45, 0.24);
-  --md-urgent-bg:        rgba(36, 91, 70, 0.14);
-  --md-urgent-border:    rgba(36, 91, 70, 0.35);
+  --md-success:          #A3E635;
+  --md-warning:          #FACC15;
+  --md-warning-bg:       rgba(250, 204, 21, 0.14);
+  --md-warning-border:   rgba(250, 204, 21, 0.34);
+  --md-danger:           #F87171;
+  --md-danger-bg:        rgba(248, 113, 113, 0.13);
+  --md-danger-border:    rgba(248, 113, 113, 0.32);
+  --md-urgent-bg:        rgba(250, 204, 21, 0.12);
+  --md-urgent-border:    rgba(250, 204, 21, 0.35);
 
   /* Shadows & Overlays */
-  --md-shadow-sm:        0 1px 2px rgba(32, 41, 35, 0.04);
-  --md-shadow-md:        0 4px 14px rgba(32, 41, 35, 0.05);
-  --md-shadow-lg:        0 14px 34px rgba(32, 41, 35, 0.10);
-  --md-modal-backdrop:   rgba(32, 41, 35, 0.42);
+  --md-shadow-sm:        0 1px 2px rgba(0, 0, 0, 0.28);
+  --md-shadow-md:        0 6px 20px rgba(0, 0, 0, 0.36);
+  --md-shadow-lg:        0 16px 40px rgba(0, 0, 0, 0.52);
+  --md-modal-backdrop:   rgba(7, 10, 8, 0.78);
 }
 
-/* Controlled Accent Palettes (Light) */
+/* Harmonized High-Contrast Light Mode (optional user preference toggle) */
+[data-theme="light"] {
+  --md-bg:               #F5F7F4;
+  --md-card:             #FFFFFF;
+  --md-surface:          #ECF0EA;
+  --md-surface-hover:    #E1E7DE;
+  --md-input-bg:         #F5F7F4;
+
+  --md-accent:           #A3E635;
+  --md-accent-dark:      #84CC16;
+  --md-accent-text:      #3F6212;
+  --md-accent-soft:      rgba(111, 159, 46, 0.16);
+  --md-accent-tint:      rgba(163, 230, 53, 0.22);
+  --md-accent-tint-hover:rgba(163, 230, 53, 0.34);
+  --md-accent-border:    rgba(111, 159, 46, 0.36);
+
+  --md-sage:             #6F9F2E;
+  --md-sage-bg:          rgba(111, 159, 46, 0.12);
+  --md-sage-border:      rgba(111, 159, 46, 0.30);
+  --md-sage-text:        #3F6212;
+
+  --md-text:             #0D110E;
+  --md-text-secondary:   #4A554C;
+  --md-text-disabled:    #657065;
+  --md-text-inverse:     #0D110E;
+  --md-on-primary:       #0D110E;
+
+  --md-border:           #D4DDD0;
+  --md-border-hover:     #B3C1AD;
+  --md-focus-ring:       0 0 0 3px rgba(111, 159, 46, 0.24);
+
+  /* Sidebar (Light Mode — Clean White Surface + Lime Accent) */
+  --md-sidebar:                #FFFFFF;
+  --md-sidebar-border:         #E5EAE1;
+  --md-sidebar-hover:          #F3F6EF;
+  --md-sidebar-active:         #EAF5D7;
+  --md-sidebar-title:          #263128;
+  --md-sidebar-section:        #68736A;
+  --md-sidebar-text:           #263128;
+  --md-sidebar-icon:           #68736A;
+  --md-sidebar-hover-text:     #263128;
+  --md-sidebar-hover-icon:     #263128;
+  --md-sidebar-active-text:    #365314;
+  --md-sidebar-active-icon:    #365314;
+  --md-sidebar-accent:         #A3E635;
+  --md-sidebar-logo-bg:        #F3F6EF;
+  --md-sidebar-logo-border:    #E5EAE1;
+
+  --md-navbar-bg:        rgba(245, 247, 244, 0.88);
+  --md-navbar-border:    #D4DDD0;
+  --md-notification:     #A3E635;
+
+  --md-success:          #6F9F2E;
+  --md-warning:          #B45309;
+  --md-warning-bg:       rgba(250, 204, 21, 0.20);
+  --md-warning-border:   rgba(202, 138, 4, 0.40);
+  --md-danger:           #DC2626;
+  --md-danger-bg:        rgba(220, 38, 38, 0.09);
+  --md-danger-border:    rgba(220, 38, 38, 0.26);
+  --md-urgent-bg:        rgba(250, 204, 21, 0.18);
+  --md-urgent-border:    rgba(202, 138, 4, 0.40);
+
+  --md-shadow-sm:        0 1px 2px rgba(13, 17, 14, 0.06);
+  --md-shadow-md:        0 4px 14px rgba(13, 17, 14, 0.08);
+  --md-shadow-lg:        0 14px 34px rgba(13, 17, 14, 0.14);
+  --md-modal-backdrop:   rgba(13, 17, 14, 0.56);
+}
+
+/* Controlled Pitch Accent Variations (no off-brand purples or blues) */
 [data-accent="emerald"] {
-  --md-accent:           #0F766E;
-  --md-accent-dark:      #115E59;
-  --md-accent-text:      #0F766E;
-  --md-accent-tint:      rgba(15, 118, 110, 0.09);
-  --md-accent-tint-hover:rgba(15, 118, 110, 0.16);
-  --md-accent-border:    rgba(15, 118, 110, 0.24);
-  --md-focus-ring:       0 0 0 3px rgba(15, 118, 110, 0.16);
+  --md-accent:           #84CC16;
+  --md-accent-dark:      #A3E635;
 }
 
 [data-accent="slate"] {
-  --md-accent:           #2C4A6B;
-  --md-accent-dark:      #1E354F;
-  --md-accent-text:      #2C4A6B;
-  --md-accent-tint:      rgba(44, 74, 107, 0.09);
-  --md-accent-tint-hover:rgba(44, 74, 107, 0.16);
-  --md-accent-border:    rgba(44, 74, 107, 0.24);
-  --md-focus-ring:       0 0 0 3px rgba(44, 74, 107, 0.16);
+  --md-accent:           #6F9F2E;
+  --md-accent-dark:      #84CC16;
 }
 
 [data-accent="pitch"] {
-  --md-accent:           #2E6F40;
-  --md-accent-dark:      #21522E;
-  --md-accent-text:      #2E6F40;
-  --md-accent-tint:      rgba(46, 111, 64, 0.09);
-  --md-accent-tint-hover:rgba(46, 111, 64, 0.16);
-  --md-accent-border:    rgba(46, 111, 64, 0.24);
-  --md-focus-ring:       0 0 0 3px rgba(46, 111, 64, 0.16);
-}
-
-[data-theme="dark"] {
-  /* Core Surfaces */
-  --md-bg:               #111713;
-  --md-card:             #202A23;
-  --md-surface:          #18201B;
-  --md-surface-hover:    #28352C;
-  --md-input-bg:         #161E19;
-
-  /* Brand Accents — Emerald Forest & Muted Sage */
-  --md-accent:           #26845C;
-  --md-accent-dark:      #1D6A49;
-  --md-accent-text:      #7CC3A2;
-  --md-accent-tint:      rgba(38, 132, 92, 0.18);
-  --md-accent-tint-hover:rgba(38, 132, 92, 0.26);
-  --md-accent-border:    rgba(143, 174, 155, 0.28);
-
-  --md-sage:             #8FAE9B;
-  --md-sage-bg:          rgba(143, 174, 155, 0.13);
-  --md-sage-border:      rgba(143, 174, 155, 0.28);
-  --md-sage-text:        #B5CEBF;
-
-  /* Typography */
-  --md-text:             #F2F5F0;
-  --md-text-secondary:   #A4B0A7;
-  --md-text-inverse:     #FFFFFF;
-
-  /* Borders */
-  --md-border:           #303B33;
-  --md-border-hover:     #435348;
-  --md-focus-ring:       0 0 0 3px rgba(38, 132, 92, 0.28);
-
-  /* Sidebar */
-  --md-sidebar:          #141C17;
-  --md-sidebar-border:   #263029;
-  --md-sidebar-hover:    rgba(255, 255, 255, 0.06);
-  --md-sidebar-active:   rgba(143, 174, 155, 0.14);
-  --md-sidebar-text:     rgba(242, 245, 240, 0.78);
-  --md-sidebar-accent:   #8FAE9B;
-
-  /* Navbar (Integrated) */
-  --md-navbar-bg:        transparent;
-  --md-navbar-border:    #303B33;
-  --md-notification:     #8FAE9B;
-
-  /* Semantic Status */
-  --md-danger:           #EF6461;
-  --md-danger-bg:        rgba(239, 100, 97, 0.14);
-  --md-danger-border:    rgba(239, 100, 97, 0.28);
-  --md-urgent-bg:        rgba(38, 132, 92, 0.22);
-  --md-urgent-border:    rgba(124, 195, 162, 0.35);
-
-  /* Shadows & Overlays */
-  --md-shadow-sm:        0 1px 3px rgba(0, 0, 0, 0.22);
-  --md-shadow-md:        0 4px 16px rgba(0, 0, 0, 0.28);
-  --md-shadow-lg:        0 16px 38px rgba(0, 0, 0, 0.42);
-  --md-modal-backdrop:   rgba(7, 10, 8, 0.65);
+  --md-accent:           #BEF264;
+  --md-accent-dark:      #D9F99D;
 }
 
 /* ==========================================================================
@@ -163,9 +174,9 @@
 }
 
 :root {
-  --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --heading: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  --sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --heading: "Manrope", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
 
   font: 16px/150% var(--sans);
   letter-spacing: -0.05px;
@@ -205,7 +216,7 @@ body {
   padding: 10px 16px;
   border-radius: 8px;
   background: var(--md-accent);
-  color: #ffffff;
+  color: var(--md-on-primary);
   font-size: 13.5px;
   font-weight: 700;
   text-decoration: none;
@@ -248,7 +259,7 @@ p {
   flex-direction: column !important;
   z-index: 1000;
   background-color: var(--md-sidebar) !important;
-  color: #FFFFFF !important;
+  color: var(--md-sidebar-text) !important;
   border-right: 1px solid var(--md-sidebar-border) !important;
   --cui-sidebar-width: 240px;
   --cui-sidebar-narrow-width: 68px;
@@ -257,7 +268,8 @@ p {
     min-width 0.2s ease,
     max-width 0.2s ease,
     background-color 0.25s ease,
-    border-color 0.25s ease;
+    border-color 0.25s ease,
+    color 0.25s ease;
 }
 
 .matchday-sidebar.sidebar-narrow {
@@ -291,30 +303,43 @@ p {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  font-size: 18px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.96);
-  color: var(--md-accent);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+  border-radius: 8px;
+  background: var(--md-sidebar-logo-bg);
+  border: 1px solid var(--md-sidebar-logo-border);
+  transition: background-color 0.25s ease, border-color 0.25s ease;
 }
 
 .matchday-title {
-  color: #FFFFFF;
+  color: var(--md-sidebar-title);
+  font-family: var(--heading);
   font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.3px;
 }
 
 .sidebar-toggle {
-  color: rgba(255, 255, 255, 0.78) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  color: var(--md-sidebar-icon) !important;
+  background: transparent !important;
   border: none !important;
-  padding: 6px !important;
+  padding: 0 !important;
   border-radius: 8px !important;
+  cursor: pointer;
+  flex-shrink: 0;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+.sidebar-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+
 .sidebar-toggle:hover {
-  color: #FFFFFF !important;
+  color: var(--md-sidebar-hover-text) !important;
   background: var(--md-sidebar-hover) !important;
 }
 
@@ -328,13 +353,13 @@ p {
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--md-sidebar-icon);
   cursor: pointer;
 }
 
 .sidebar-mobile-close:hover {
   background: var(--md-sidebar-hover);
-  color: #FFFFFF;
+  color: var(--md-sidebar-hover-text);
 }
 
 .sidebar-mobile-close svg {
@@ -353,22 +378,28 @@ p {
   overflow-x: hidden;
 }
 
+.matchday-nav .nav-item {
+  margin-bottom: 3px;
+}
+
 .nav-section {
-  padding: 14px 12px 6px;
-  color: rgba(255, 255, 255, 0.50);
-  font-size: 11.5px;
+  padding: 10px 12px 8px;
+  color: var(--md-sidebar-section);
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.2px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .matchday-nav a,
 .matchday-nav .nav-link,
+.matchday-footer a,
 .matchday-footer .nav-link {
   display: flex;
   align-items: center;
   gap: 12px;
   height: 40px;
-  margin: 2px 0;
+  margin: 0;
   padding: 0 12px;
   border-radius: 9px;
   border-left: 3px solid transparent;
@@ -377,32 +408,63 @@ p {
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap !important;
-  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 
 .matchday-nav a:hover,
 .matchday-nav .nav-link:hover,
+.matchday-footer a:hover,
 .matchday-footer .nav-link:hover {
-  color: #FFFFFF;
+  color: var(--md-sidebar-hover-text);
   background: var(--md-sidebar-hover);
 }
 
-/* Active Navigation — Refined Muted Sage Highlight */
+.matchday-nav a:hover .nav-icon,
+.matchday-nav .nav-link:hover .nav-icon,
+.matchday-footer a:hover .nav-icon,
+.matchday-footer .nav-link:hover .nav-icon {
+  color: var(--md-sidebar-hover-icon);
+}
+
+/* Active Navigation — Restrained Lime Highlight */
 .matchday-nav a.active,
 .matchday-nav .nav-link.active,
 .matchday-footer a.active,
 .matchday-footer .nav-link.active {
-  color: #FFFFFF;
+  color: var(--md-sidebar-active-text);
   background: var(--md-sidebar-active);
   border-left: 3px solid var(--md-sidebar-accent);
   font-weight: 600;
+}
+
+.matchday-nav a:focus-visible,
+.matchday-footer a:focus-visible,
+.sidebar-toggle:focus-visible,
+.sidebar-mobile-close:focus-visible {
+  outline: 2px solid var(--md-sidebar-accent);
+  outline-offset: -2px;
+}
+
+.sidebar-unread-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--md-sidebar-accent);
+  color: var(--md-on-primary);
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .matchday-nav a.active .nav-icon,
 .matchday-nav .nav-link.active .nav-icon,
 .matchday-footer a.active .nav-icon,
 .matchday-footer .nav-link.active .nav-icon {
-  color: var(--md-sidebar-accent);
+  color: var(--md-sidebar-active-icon);
 }
 
 .matchday-nav .nav-icon,
@@ -410,7 +472,8 @@ p {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
-  color: inherit;
+  color: var(--md-sidebar-icon);
+  transition: color 0.18s ease;
 }
 
 .matchday-footer {
@@ -425,11 +488,13 @@ p {
   margin: 0 !important;
 }
 
-.matchday-sidebar.sidebar-narrow .matchday-header { justify-content: center; }
-.matchday-sidebar.sidebar-narrow .matchday-brand { justify-content: center; }
+.matchday-sidebar.sidebar-narrow .matchday-header { justify-content: center; padding: 0 8px; }
+.matchday-sidebar.sidebar-narrow .matchday-brand { display: none; }
+.matchday-sidebar.sidebar-narrow .d-sidebar-narrow-none { display: none; }
 
 .matchday-sidebar.sidebar-narrow .matchday-nav a,
 .matchday-sidebar.sidebar-narrow .matchday-nav .nav-link,
+.matchday-sidebar.sidebar-narrow .matchday-footer a,
 .matchday-sidebar.sidebar-narrow .matchday-footer .nav-link {
   justify-content: center;
   padding: 0;
@@ -492,6 +557,7 @@ p {
   align-items: center;
   justify-content: space-between;
   background: var(--md-navbar-bg) !important;
+  backdrop-filter: blur(8px);
   border: none !important;
   border-bottom: 1px solid var(--md-navbar-border) !important;
   box-shadow: none !important;
@@ -886,6 +952,15 @@ p {
   .matchday-sidebar.sidebar-narrow {
     width: 264px !important;
     min-width: 264px !important;
+  }
+
+  .matchday-sidebar.sidebar-narrow .matchday-header {
+    justify-content: space-between;
+    padding: 0 16px;
+  }
+
+  .matchday-sidebar.sidebar-narrow .matchday-brand {
+    display: flex !important;
   }
 
   .matchday-sidebar.sidebar-narrow .d-sidebar-narrow-none {

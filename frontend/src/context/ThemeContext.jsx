@@ -7,7 +7,7 @@ const VALID_ACCENTS = ['forest', 'emerald', 'slate', 'pitch']
 
 const getSystemPrefersDark = () => {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false
+    return true
   }
   return window.matchMedia('(prefers-color-scheme: dark)').matches
 }
@@ -24,8 +24,10 @@ export const ThemeProvider = ({ children }) => {
   const { user, isAuthenticated, updatePreferences } = useAuth()
 
   const [theme, setThemeState] = useState(() => {
-    const saved = getStoredValue('matchday-theme', 'light')
-    return VALID_THEMES.includes(saved) ? saved : 'light'
+    const isExplicit = getStoredValue('matchday-theme-v2-explicit', 'false') === 'true'
+    if (!isExplicit) return 'dark'
+    const saved = getStoredValue('matchday-theme', 'dark')
+    return VALID_THEMES.includes(saved) ? saved : 'dark'
   })
 
   const [accentColor, setAccentColorState] = useState(() => {
@@ -61,7 +63,8 @@ export const ThemeProvider = ({ children }) => {
   useEffect(() => {
     if (!isAuthenticated || !userAppearance) return undefined
     const timer = setTimeout(() => {
-      if (VALID_THEMES.includes(userAppearance.theme)) {
+      const explicitThemeChoice = getStoredValue('matchday-theme-v2-explicit', 'false') === 'true'
+      if (VALID_THEMES.includes(userAppearance.theme) && (explicitThemeChoice || userAppearance.theme === 'dark')) {
         setThemeState(userAppearance.theme)
       }
       if (VALID_ACCENTS.includes(userAppearance.accentColor)) {
@@ -102,7 +105,12 @@ export const ThemeProvider = ({ children }) => {
 
   const setTheme = useCallback(
     (nextTheme, { persist = false } = {}) => {
-      const validNext = VALID_THEMES.includes(nextTheme) ? nextTheme : 'light'
+      const validNext = VALID_THEMES.includes(nextTheme) ? nextTheme : 'dark'
+      try {
+        localStorage.setItem('matchday-theme-v2-explicit', 'true')
+      } catch {
+        // ignore
+      }
       setThemeState(validNext)
       if (persist && isAuthenticated) {
         updatePreferences({ appearance: { theme: validNext } }).catch(() => {})
@@ -150,7 +158,7 @@ export const ThemeProvider = ({ children }) => {
   )
 
   const toggleTheme = useCallback(() => {
-    const next = resolvedTheme === 'light' ? 'dark' : 'light'
+    const next = resolvedTheme === 'dark' ? 'light' : 'dark'
     setTheme(next, { persist: true })
   }, [resolvedTheme, setTheme])
 

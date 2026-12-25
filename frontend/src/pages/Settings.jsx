@@ -46,10 +46,10 @@ const FORMATS = ['5v5', '7v7', '11v11']
 const CITIES = ['Thane', 'Mumbai', 'Navi Mumbai']
 
 const ACCENT_OPTIONS = [
-  { id: 'forest', label: 'Forest Green', swatch: '#245B46', note: 'MatchDay signature' },
-  { id: 'emerald', label: 'Deep Emerald', swatch: '#0F766E', note: 'Crisp turf teal' },
-  { id: 'slate', label: 'Tactical Slate', swatch: '#2C4A6B', note: 'Cool charcoal blue' },
-  { id: 'pitch', label: 'Pitch Grass', swatch: '#2E6F40', note: 'Classic pitch green' },
+  { id: 'forest', label: 'MatchDay Lime', swatch: '#A3E635', note: 'Primary floodlight lime' },
+  { id: 'emerald', label: 'Pitch Turf', swatch: '#84CC16', note: 'Crisp field green' },
+  { id: 'slate', label: 'Heritage Moss', swatch: '#6F9F2E', note: 'Restrained pitch sage' },
+  { id: 'pitch', label: 'Floodlight Volt', swatch: '#BEF264', note: 'High-contrast highlight' },
 ]
 
 const TIMEZONES = [
@@ -559,8 +559,8 @@ const SettingsCenterContent = ({ user }) => {
               <h3 className="settings-group-heading">Theme Mode</h3>
               <div className="settings-choice-grid-3">
                 {[
-                  { id: 'light', label: 'Light', desc: 'Warm cream & crisp white', icon: cilSun },
-                  { id: 'dark', label: 'Dark', desc: 'Deep forest & charcoal', icon: cilMoon },
+                  { id: 'dark', label: 'Dark (Pitch Night)', desc: 'Signature charcoal & lime green', icon: cilMoon },
+                  { id: 'light', label: 'Light (Match Day)', desc: 'Crisp daylight alabaster surface', icon: cilSun },
                   {
                     id: 'system',
                     label: 'System Default',

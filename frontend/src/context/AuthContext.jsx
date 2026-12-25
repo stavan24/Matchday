@@ -33,6 +33,11 @@ export const AuthProvider = ({ children }) => {
   const [authLoading, setAuthLoading] = useState(true)
   const [authError, setAuthError] = useState(null)
   const channelRef = useRef(null)
+  const hasUserRef = useRef(false)
+
+  useEffect(() => {
+    hasUserRef.current = Boolean(user)
+  }, [user])
 
   const broadcastAuthEvent = useCallback((type, payload = {}) => {
     try {
@@ -43,7 +48,10 @@ export const AuthProvider = ({ children }) => {
   }, [])
 
   const restoreSession = useCallback(async (options = {}) => {
-    setAuthLoading(true)
+    const isBackgroundRefresh = Boolean(options.background || hasUserRef.current)
+    if (!isBackgroundRefresh) {
+      setAuthLoading(true)
+    }
     try {
       const payload = await getAuthSession(options)
       if (options.signal?.aborted) return null
@@ -74,7 +82,7 @@ export const AuthProvider = ({ children }) => {
         setToken(null)
         setUser(null)
         setAuthError(err.message || 'Your session expired. Please sign in again.')
-      } else {
+      } else if (!isBackgroundRefresh) {
         setUser(null)
         setAuthError(null)
       }

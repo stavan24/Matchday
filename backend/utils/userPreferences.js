@@ -53,7 +53,7 @@ const buildSafePreferences = (user = {}) => {
       sound: notif.sound !== undefined ? Boolean(notif.sound) : false,
     },
     appearance: {
-      theme: VALID_THEMES.includes(appearance.theme) ? appearance.theme : 'light',
+      theme: VALID_THEMES.includes(appearance.theme) ? appearance.theme : 'dark',
       accentColor: VALID_ACCENT_COLORS.includes(appearance.accentColor)
         ? appearance.accentColor
         : 'forest',
