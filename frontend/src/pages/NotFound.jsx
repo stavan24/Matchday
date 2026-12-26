@@ -1,10 +1,17 @@
 import { Link } from 'react-router-dom'
 import CIcon from '@coreui/icons-react'
 import { cilHome, cilSearch } from '@coreui/icons'
+import Seo from '../components/seo/Seo'
 
 const NotFound = () => {
   return (
     <div className="not-found-page">
+      <Seo
+        title="Page Not Found | MatchDay"
+        description="The requested page could not be found on MatchDay."
+        canonicalPath={null}
+        noindex
+      />
       <div className="not-found-card">
         <div className="not-found-ball">⚽</div>
         <div className="not-found-code">404</div>

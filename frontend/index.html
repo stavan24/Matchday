@@ -1,21 +1,120 @@
 <!doctype html>
 <html lang="en" class="scroll-smooth">
   <head>
+    <meta name="google-site-verification" content="qWvvJ7Kfv_Kp47dvuJxefD2kPiZKX4T7WTI-tCDaBZQ" />
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-M3LP2WGH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
     <meta charset="UTF-8" />
+
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+
+    <!-- Primary SEO -->
+    <title>MatchDay | Find Local Football Matches Near You &amp; Organize Games</title>
+
+    <meta
+      name="description"
+      content="Find local football matches near you, connect with footballers nearby, and organize friendly 5v5, 7v7, and 11v11 games in Thane, Mumbai, and Navi Mumbai with MatchDay."
+    />
+
+    <meta name="application-name" content="MatchDay" />
+    <meta name="author" content="MatchDay" />
+    <meta name="theme-color" content="#0D110E" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+
+    <link
+      rel="canonical"
+      href="https://matchday-six-self.vercel.app/"
+    />
+
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>MatchDay — Your Game. Your People. Your Match.</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MatchDay" />
+    <meta
+      property="og:title"
+      content="MatchDay | Find Local Football Matches Near You &amp; Organize Games"
+    />
+    <meta
+      property="og:description"
+      content="Find local football matches near you, connect with footballers nearby, and organize friendly 5v5, 7v7, and 11v11 games with MatchDay."
+    />
+    <meta
+      property="og:url"
+      content="https://matchday-six-self.vercel.app/"
+    />
+    <meta property="og:image" content="https://matchday-six-self.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="MatchDay — Your Game. Your People. Your Match." />
+    <meta property="og:locale" content="en_IN" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="MatchDay | Find Local Football Matches Near You &amp; Organize Games"
+    />
+    <meta
+      name="twitter:description"
+      content="Find local football matches near you, connect with footballers nearby, and organize friendly games with MatchDay."
+    />
+    <meta name="twitter:image" content="https://matchday-six-self.vercel.app/og-image.png" />
+    <meta name="twitter:image:alt" content="MatchDay — Your Game. Your People. Your Match." />
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="preconnect"
+      href="https://fonts.gstatic.com"
+      crossorigin
+    />
+
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@600&family=Manrope:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "MatchDay",
+        "url": "https://matchday-six-self.vercel.app/",
+        "description": "Find local football matches near you, connect with players nearby, and organize friendly games with MatchDay.",
+        "inLanguage": "en-IN",
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": {
+            "@type": "EntryPoint",
+            "urlTemplate": "https://matchday-six-self.vercel.app/find-matches?q={search_term_string}"
+          },
+          "query-input": "required name=search_term_string"
+        }
+      }
+    </script>
+
+    <!-- Theme initialization -->
     <script>
       try {
-        var explicit = localStorage.getItem('matchday-theme-v2-explicit') === 'true';
+        var explicit =
+          localStorage.getItem('matchday-theme-v2-explicit') === 'true';
+
         var stored = localStorage.getItem('matchday-theme');
+
         var t = explicit && stored === 'light' ? 'light' : 'dark';
+
         document.documentElement.setAttribute('data-theme', t);
         document.documentElement.style.colorScheme = t;
       } catch (e) {
@@ -24,8 +123,12 @@
       }
     </script>
   </head>
-  <body class="bg-background text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+
+  <body
+    class="bg-background text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary"
+  >
     <div id="root"></div>
+
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

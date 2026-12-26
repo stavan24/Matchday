@@ -19,11 +19,15 @@ import GoogleOneTap from './components/auth/GoogleOneTap'
 import LandingLogo from './components/landing/LandingLogo'
 
 import LandingPage from './pages/LandingPage'
-import Dashboard from './pages/Dashboard'
-import FindMatches from './pages/FindMatches'
-import Login from './pages/Login'
-import Register from './pages/Register'
+import About from './pages/About'
+import HowItWorks from './pages/HowItWorks'
+import OrganizeMatch from './pages/OrganizeMatch'
+import CityLandingPage from './pages/CityLandingPage'
 
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const FindMatches = lazy(() => import('./pages/FindMatches'))
+const Login = lazy(() => import('./pages/Login'))
+const Register = lazy(() => import('./pages/Register'))
 const Community = lazy(() => import('./pages/Community'))
 const DiscoverPlayers = lazy(() => import('./pages/DiscoverPlayers'))
 const CreateMatch = lazy(() => import('./pages/CreateMatch'))
@@ -89,11 +93,15 @@ const GuestAuthHeader = ({ pathname }) => (
   </header>
 )
 
-const AppRoutes = () => (
+export const AppRoutes = () => (
   <ErrorBoundary>
     <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/" element={<HomeRoute />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/how-it-works" element={<HowItWorks />} />
+        <Route path="/organize-match" element={<OrganizeMatch />} />
+        <Route path="/cities/:citySlug" element={<CityLandingPage />} />
         <Route path="/find-matches" element={<FindMatches />} />
         <Route
           path="/community"
@@ -162,14 +170,23 @@ const AppRoutes = () => (
   </ErrorBoundary>
 )
 
-const AppShell = () => {
+const PUBLIC_LAYOUT_ROUTES = ['/about', '/how-it-works', '/organize-match']
+
+const isStandalonePublicRoute = (pathname, isAuthenticated) => {
+  if (pathname === '/' && !isAuthenticated) return true
+  if (PUBLIC_LAYOUT_ROUTES.includes(pathname)) return true
+  if (pathname.startsWith('/cities/')) return true
+  return false
+}
+
+export const AppShell = () => {
   const { isAuthenticated, authLoading } = useAuth()
   const location = useLocation()
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const handleCloseMobileNav = useCallback(() => setMobileNavOpen(false), [])
   const handleToggleMobileNav = useCallback(() => setMobileNavOpen((prev) => !prev), [])
 
-  const isGuestHome = location.pathname === '/' && !isAuthenticated
+  const isGuestHome = isStandalonePublicRoute(location.pathname, isAuthenticated)
   const isGuestAuthRoute =
     (location.pathname === '/login' || location.pathname === '/register') &&
     (!isAuthenticated || authLoading)

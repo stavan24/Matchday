@@ -6,6 +6,7 @@ import { useAuth } from '../context/useAuth'
 import { useMatches } from '../context/useMatches'
 import MatchCard from '../components/matches/MatchCard'
 import MatchDetailsModal from '../components/matches/MatchDetailsModal'
+import Seo from '../components/seo/Seo'
 import '../components/matches/matches.css'
 import '../components/matches/appViews.css'
 
@@ -160,6 +161,12 @@ const Calendar = () => {
 
   return (
     <div className="app-page-container">
+      <Seo
+        title="Match Calendar | MatchDay"
+        description="Track upcoming football sessions across your MatchDay schedule."
+        canonicalPath={null}
+        noindex
+      />
       {/* HEADER SECTION */}
       <div className="page-header-row">
         <div>

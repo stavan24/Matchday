@@ -1,0 +1,22 @@
+User-agent: *
+Allow: /
+Allow: /find-matches
+Allow: /how-it-works
+Allow: /organize-match
+Allow: /about
+Allow: /cities/
+
+Disallow: /login
+Disallow: /register
+Disallow: /settings
+Disallow: /profile
+Disallow: /messages
+Disallow: /notifications
+Disallow: /my-matches
+Disallow: /create-match
+Disallow: /community
+Disallow: /discover-players
+Disallow: /players/
+Disallow: /api/
+
+Sitemap: https://matchday-six-self.vercel.app/sitemap.xml

@@ -1,0 +1,33 @@
+{
+  "name": "MatchDay",
+  "short_name": "MatchDay",
+  "description": "Find local football matches, connect with players nearby, and organize friendly games.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0D110E",
+  "theme_color": "#0D110E",
+  "lang": "en-IN",
+  "categories": ["sports", "social"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

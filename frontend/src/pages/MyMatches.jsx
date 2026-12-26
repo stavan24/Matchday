@@ -15,6 +15,7 @@ import { useAuth } from '../context/useAuth'
 import { useMatches } from '../context/useMatches'
 import MatchCard from '../components/matches/MatchCard'
 import MatchDetailsModal from '../components/matches/MatchDetailsModal'
+import Seo from '../components/seo/Seo'
 import '../components/matches/matches.css'
 import '../components/matches/appViews.css'
 
@@ -122,6 +123,12 @@ const MyMatches = () => {
   if (!isAuthenticated) {
     return (
       <div className="app-page-container">
+        <Seo
+          title="My Matches | MatchDay"
+          description="View your joined and hosted football matches on MatchDay."
+          canonicalPath={null}
+          noindex
+        />
         <div className="page-header-row">
           <div>
             <h1 className="page-main-title">My Football Hub</h1>
@@ -156,6 +163,12 @@ const MyMatches = () => {
 
   return (
     <div className="app-page-container">
+      <Seo
+        title="My Matches | MatchDay"
+        description="Manage your booked slots, hosted matches, and past game history on MatchDay."
+        canonicalPath={null}
+        noindex
+      />
       {/* HEADER SECTION */}
       <div className="page-header-row">
         <div>

@@ -15,6 +15,7 @@ import { useAuth } from '../context/useAuth'
 import { useMatches } from '../context/useMatches'
 import MatchCard from '../components/matches/MatchCard'
 import MatchDetailsModal from '../components/matches/MatchDetailsModal'
+import Seo from '../components/seo/Seo'
 
 const QUICK_CHIPS = [
   { label: 'Today', to: '/find-matches?date=Today' },
@@ -291,6 +292,12 @@ const Dashboard = () => {
 
   return (
     <div className="dashboard">
+      <Seo
+        title="Dashboard | MatchDay"
+        description="Manage your MatchDay football schedule, nearby games, and squad invitations."
+        canonicalPath={null}
+        noindex
+      />
       {/* =================================================================
           MOBILE-FIRST HOME VIEW (<= 768px)
          ================================================================= */}

@@ -1,17 +1,21 @@
 import { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/useAuth'
 import LandingLogo from './LandingLogo'
 
 const NAV_ITEMS = [
-  { href: '#how-it-works', label: 'How It Works' },
-  { href: '#features', label: 'Features' },
-  { href: '#community', label: 'Community' },
-  { href: '#about', label: 'About' },
+  { to: '/find-matches', anchorId: null, label: 'Find Matches' },
+  { to: '/how-it-works', anchorId: 'how-it-works', label: 'How It Works' },
+  { to: '/organize-match', anchorId: null, label: 'Host a Match' },
+  { to: '/about', anchorId: 'about', label: 'About' },
 ]
 
 const LandingNavbar = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const navigate = useNavigate()
+  const location = useLocation()
+  const { isAuthenticated } = useAuth()
+  const isLandingHome = location.pathname === '/'
 
   useEffect(() => {
     if (!mobileMenuOpen) return undefined
@@ -22,13 +26,14 @@ const LandingNavbar = () => {
     return () => window.removeEventListener('keydown', handleEsc)
   }, [mobileMenuOpen])
 
-  const handleAnchorClick = (e, href) => {
-    e.preventDefault()
+  const handleNavClick = (e, item) => {
     setMobileMenuOpen(false)
-    const id = href.replace(/^#/, '')
-    const el = document.getElementById(id)
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (isLandingHome && item.anchorId) {
+      const el = document.getElementById(item.anchorId)
+      if (el) {
+        e.preventDefault()
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
     }
   }
 
@@ -38,32 +43,48 @@ const LandingNavbar = () => {
         <LandingLogo size={28} to="/" />
 
         <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-gutter-xl">
-          {NAV_ITEMS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              onClick={(e) => handleAnchorClick(e, item.href)}
-              className="font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change no-underline"
-            >
-              {item.label}
-            </a>
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const isActive = location.pathname === item.to
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={(e) => handleNavClick(e, item)}
+                className={`font-label text-label-md transition-colors duration-state-change ease-state-change no-underline ${
+                  isActive ? 'text-primary font-semibold' : 'text-on-surface-variant hover:text-on-surface'
+                }`}
+              >
+                {item.label}
+              </Link>
+            )
+          })}
         </nav>
 
         <div className="hidden md:flex items-center gap-gutter-sm">
-          <Link
-            to="/login"
-            className="inline-flex items-center justify-center px-gutter-md py-2 rounded bg-surface-container border border-outline text-on-surface hover:bg-surface-hover hover:border-on-surface-variant transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary no-underline font-label text-label-md"
-          >
-            Sign In
-          </Link>
+          {isAuthenticated ? (
+            <Link
+              to="/"
+              className="inline-flex items-center justify-center px-gutter-md py-2 rounded bg-primary text-on-primary hover:bg-primary-hover transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary no-underline font-label text-label-md font-semibold"
+            >
+              Dashboard
+            </Link>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                className="inline-flex items-center justify-center px-gutter-md py-2 rounded bg-surface-container border border-outline text-on-surface hover:bg-surface-hover hover:border-on-surface-variant transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary no-underline font-label text-label-md"
+              >
+                Sign In
+              </Link>
 
-          <Link
-            to="/register"
-            className="inline-flex items-center justify-center px-gutter-md py-2 rounded bg-primary text-on-primary hover:bg-primary-hover transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary no-underline font-label text-label-md font-semibold"
-          >
-            Get Started
-          </Link>
+              <Link
+                to="/register"
+                className="inline-flex items-center justify-center px-gutter-md py-2 rounded bg-primary text-on-primary hover:bg-primary-hover transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary no-underline font-label text-label-md font-semibold"
+              >
+                Get Started
+              </Link>
+            </>
+          )}
         </div>
 
         <button
@@ -94,37 +115,52 @@ const LandingNavbar = () => {
         >
           <nav aria-label="Mobile Navigation" className="flex flex-col gap-gutter-md mb-gutter-lg">
             {NAV_ITEMS.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                onClick={(e) => handleAnchorClick(e, item.href)}
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={(e) => handleNavClick(e, item)}
                 className="font-label text-label-lg text-on-surface-variant hover:text-on-surface py-1 no-underline"
               >
                 {item.label}
-              </a>
+              </Link>
             ))}
           </nav>
           <div className="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline">
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false)
-                navigate('/login')
-              }}
-              className="w-full inline-flex items-center justify-center px-gutter-lg py-3 rounded bg-surface-container border border-outline text-on-surface hover:bg-surface-hover transition-colors duration-state-change cursor-pointer font-label text-label-lg"
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false)
-                navigate('/register')
-              }}
-              className="w-full inline-flex items-center justify-center px-gutter-lg py-3 rounded bg-primary text-on-primary hover:bg-primary-hover transition-colors duration-state-change cursor-pointer font-label text-label-lg font-semibold"
-            >
-              Get Started
-            </button>
+            {isAuthenticated ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  navigate('/')
+                }}
+                className="w-full inline-flex items-center justify-center px-gutter-lg py-3 rounded bg-primary text-on-primary hover:bg-primary-hover transition-colors duration-state-change cursor-pointer font-label text-label-lg font-semibold"
+              >
+                Dashboard
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false)
+                    navigate('/login')
+                  }}
+                  className="w-full inline-flex items-center justify-center px-gutter-lg py-3 rounded bg-surface-container border border-outline text-on-surface hover:bg-surface-hover transition-colors duration-state-change cursor-pointer font-label text-label-lg"
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false)
+                    navigate('/register')
+                  }}
+                  className="w-full inline-flex items-center justify-center px-gutter-lg py-3 rounded bg-primary text-on-primary hover:bg-primary-hover transition-colors duration-state-change cursor-pointer font-label text-label-lg font-semibold"
+                >
+                  Get Started
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}

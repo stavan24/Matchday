@@ -4,6 +4,7 @@ import CIcon from '@coreui/icons-react'
 import { cilLockLocked, cilWarning, cilArrowRight } from '@coreui/icons'
 import { useAuth } from '../context/useAuth'
 import GoogleAuthButton from '../components/auth/GoogleAuthButton'
+import Seo from '../components/seo/Seo'
 import '../components/matches/appViews.css'
 
 const ACCOUNT_LINKING_MESSAGE =
@@ -90,6 +91,12 @@ const Login = () => {
 
   return (
     <div className="app-page-container auth-page-container">
+      <Seo
+        title="Sign In | MatchDay"
+        description="Sign in to MatchDay to join local football matches and message teammates."
+        canonicalPath={null}
+        noindex
+      />
       <div className="create-match-card auth-card">
         <div className="auth-card-header">
           <h1 className="page-main-title">Sign in to MatchDay</h1>

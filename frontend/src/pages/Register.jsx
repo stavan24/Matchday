@@ -4,6 +4,7 @@ import CIcon from '@coreui/icons-react'
 import { cilUserPlus, cilWarning, cilArrowRight } from '@coreui/icons'
 import { useAuth } from '../context/useAuth'
 import GoogleAuthButton from '../components/auth/GoogleAuthButton'
+import Seo from '../components/seo/Seo'
 import '../components/matches/appViews.css'
 
 const CITIES = ['Thane', 'Mumbai', 'Navi Mumbai']
@@ -135,6 +136,12 @@ const Register = () => {
 
   return (
     <div className="app-page-container auth-page-container">
+      <Seo
+        title="Create Account | MatchDay"
+        description="Create a free MatchDay account to find nearby football matches and host games."
+        canonicalPath={null}
+        noindex
+      />
       <div className="create-match-card auth-card">
         <div className="auth-card-header">
           <h1 className="page-main-title">Create your account</h1>

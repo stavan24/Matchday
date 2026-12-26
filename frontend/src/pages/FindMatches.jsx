@@ -21,6 +21,8 @@ import { useMatches } from '../context/useMatches'
 import { useAuth } from '../context/useAuth'
 import MatchCard from '../components/matches/MatchCard'
 import MatchDetailsModal from '../components/matches/MatchDetailsModal'
+import Seo from '../components/seo/Seo'
+import { PUBLIC_CITY_LIST, buildWebPageSchema } from '../utils/seoConfig'
 import '../components/matches/matches.css'
 
 const LOCATIONS = ['All', 'Thane', 'Mumbai', 'Navi Mumbai']
@@ -430,9 +432,32 @@ const FindMatches = () => {
 
   const modalVisible = Boolean(activeMatchId)
   const isCurrentDetail = detailState.id === activeMatchId
+  const seoTitle =
+    locationFilter && locationFilter !== 'All'
+      ? `Find Football Matches in ${locationFilter} | MatchDay`
+      : 'Find Local Football Matches Near You | MatchDay'
+  const seoDescription =
+    locationFilter && locationFilter !== 'All'
+      ? `Browse upcoming 5v5, 7v7, and 11v11 football matches in ${locationFilter}. Filter by skill level, kickoff time, and open slots on MatchDay.`
+      : 'Find football matches near you across Thane, Mumbai, and Navi Mumbai. Filter open 5v5, 7v7, and 11v11 games by time, skill level, and position.'
 
   return (
     <div className="find-matches-page">
+      <Seo
+        title={seoTitle}
+        description={seoDescription}
+        canonicalPath="/find-matches"
+        jsonLd={buildWebPageSchema({
+          name: seoTitle,
+          description: seoDescription,
+          path: '/find-matches',
+          type: 'CollectionPage',
+          breadcrumbs: [
+            { name: 'Home', path: '/' },
+            { name: 'Find Matches', path: '/find-matches' },
+          ],
+        })}
+      />
       {/* HEADER SECTION */}
       <div className="discovery-header-row">
         <div>
@@ -1235,6 +1260,33 @@ const FindMatches = () => {
           </div>
         </div>
       )}
+
+      {/* LOCAL CITY HUBS DIRECTORY LINKS */}
+      <section className="discovery-highlight-section" aria-label="Local football hubs">
+        <div className="discovery-section-head">
+          <div>
+            <h2 className="discovery-section-title">Explore Local Football Cities</h2>
+            <p className="discovery-section-sub">
+              Jump directly to dedicated city match guides or organize a friendly match in your neighborhood.
+            </p>
+          </div>
+          <Link to="/organize-match" className="btn-inline-action">
+            Organize a Match &rarr;
+          </Link>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {PUBLIC_CITY_LIST.map((city) => (
+            <Link
+              key={city.slug}
+              to={`/cities/${city.slug}`}
+              className="btn-modal-cancel"
+              style={{ textDecoration: 'none' }}
+            >
+              Football in {city.name}
+            </Link>
+          ))}
+        </div>
+      </section>
 
       {/* MATCH DETAILS MODAL (GET /api/matches/:id) */}
       {modalVisible && (
